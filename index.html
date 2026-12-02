@@ -136,9 +136,11 @@ function draw() {
   for (const n of Object.values(nodes)) {
     const p = pos[n.id], q = n.parent ? pos[n.parent] : { x: 0, y: 0 };
     edges += `<line class="edge ${n.status}" x1="${q.x}" y1="${q.y}" x2="${p.x}" y2="${p.y}"/>`;
-    const dy = n.type === "goal" ? 44 : 30;
+    // goal labels point away from the hub so they never cover it
+    const d = Math.hypot(p.x, p.y) || 1, ux = p.x / d, uy = p.y / d;
+    const lab = n.type === "goal" ? `x="${ux * 34}" y="${uy * 40 + 5}" style="text-anchor:${ux > .3 ? "start" : ux < -.3 ? "end" : "middle"}"` : `y="30"`;
     ns += `<g class="node ${n.type} ${n.status}${n.id === selected ? " sel" : ""}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${n.status}" transform="translate(${p.x},${p.y})">
-      <circle class="ring" r="${n.type === "goal" ? 36 : 22}" fill="none"/>${shape(n)}<text y="${dy}">${esc(n.name)}</text></g>`;
+      <circle class="ring" r="${n.type === "goal" ? 36 : 22}" fill="none"/>${shape(n)}<text ${lab}>${esc(n.name)}</text></g>`;
   }
   w.innerHTML = edges + `<g class="hub"><circle r="70"/><text y="6">You</text></g>` + ns;
   w.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
