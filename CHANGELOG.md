@@ -2,6 +2,12 @@
 
 Every change to the app is listed here, newest first. Each entry says what changed for the user (features, UI) and for the code (functions, data).
 
+## 0.4.1 — 2026-12-02
+
+### Changed
+- Phone panel opens at a quarter of the screen (panel 1 : tree 4).
+- Drag the panel's top bar to make it any height; the app remembers it. Drag it most of the way down to hide it.
+
 ## 0.4.0 — 2026-12-02
 
 ### Added
