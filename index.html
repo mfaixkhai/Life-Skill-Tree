@@ -144,7 +144,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
   <h1>Life Skill Tree</h1>
   <div class="legend"><span><i></i>Locked</span><span><i style="border-color:var(--learn)"></i>Learning</span><span><i style="border-color:var(--master)"></i>Mastered</span></div>
 </header>
-<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button><button id="zmove" aria-pressed="false" title="Choose what dragging a node moves">Move: Branch</button></div>
+<div class="zoom"><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button><button id="zmove" aria-pressed="false" title="Choose what dragging a node moves">Move: Branch</button></div>
 <aside id="sheet"><button id="toggle" class="handle" aria-expanded="true" aria-controls="panel">Panel</button><div id="panel"></div></aside>
 
 <script>
@@ -561,7 +561,7 @@ map.addEventListener("pointerup", e => { lift(e); const d = drag; drag = null; m
 map.addEventListener("keydown", e => { const g = e.target.closest?.(".node, .hub"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(g.dataset.id); } });
 function zoom(f, cx = innerWidth / 2, cy = innerHeight / 2) { const k = Math.min(4, Math.max(.15, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; drawMap(); }
 map.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
-zin.onclick = () => zoom(1.25); zout.onclick = () => zoom(.8); zfit.onclick = fit;
+zfit.onclick = fit;
 let moveOne = false; try { moveOne = localStorage.getItem(KEY + "-move") === "one"; } catch {}
 const showMove = () => { zmove.textContent = moveOne ? "Move: One node" : "Move: Branch"; zmove.setAttribute("aria-pressed", moveOne); };
 zmove.onclick = () => { moveOne = !moveOne; showMove(); try { localStorage.setItem(KEY + "-move", moveOne ? "one" : "branch"); } catch {} };
