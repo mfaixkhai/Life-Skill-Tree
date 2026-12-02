@@ -118,7 +118,7 @@ function layout() {
   const pos = {}; const leaves = id => { const k = kids(id); return k.length ? k.reduce((s, c) => s + leaves(c.id), 0) : 1; };
   const place = (list, a0, a1, depth) => {
     const total = list.reduce((s, n) => s + leaves(n.id), 0); let a = a0;
-    for (const n of list) { const span = (a1 - a0) * leaves(n.id) / total, mid = a + span / 2, r = 230 + (depth - 1) * 150;
+    for (const n of list) { const span = (a1 - a0) * leaves(n.id) / total, mid = a + span / 2, r = 135 + (depth - 1) * 150; // goals hug the "You" hub (r=70)
       pos[n.id] = { x: Math.cos(mid) * r, y: Math.sin(mid) * r }; place(kids(n.id), a, a + span, depth + 1); a += span; }
   };
   place(kids(null), -Math.PI / 2, Math.PI * 1.5, 1); return pos;
