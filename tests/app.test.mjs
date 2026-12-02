@@ -12,7 +12,7 @@ after(() => b?.close());
 const PAGE = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html')).href;
 
 test('skill tree app', async () => {
-  const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' }) // no zoom animation, so clicks land where the node is;
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(PAGE); await p.waitForSelector('.node');
   const count = () => p.locator('.node').count();
@@ -62,7 +62,7 @@ test('prerequisite rules and next steps', async () => {
 });
 
 test('sync: new device loads the Sheet tree, edits are saved back', async () => {
-  const SCRIPT = 'https://script.google.com/macros/s/TEST/exec';
+  const SCRIPT = 'https://script.google.com/macros/s/'; // the app's own URL is built in
   const p = await b.newPage(); const posts = [];
   const remote = { a: { id: 'a', name: 'From my phone', type: 'goal', parent: null, status: 'learning' } };
   await p.route(SCRIPT + '**', route => {
@@ -72,7 +72,7 @@ test('sync: new device loads the Sheet tree, edits are saved back', async () => 
     route.fulfill({ headers, body: JSON.stringify(ok ? { ok: true, savedAt: 1, tree: remote } : { ok: false, error: 'Wrong sync key' }) });
   });
   await p.goto(PAGE); await p.waitForSelector('.node');
-  await p.fill('#syncUrl', SCRIPT); await p.fill('#syncKey', 'secret'); await p.click('#syncForm button');
+  assert.equal(await p.locator('#syncUrl').count(), 0, 'only the key is asked for'); await p.fill('#syncKey', 'secret'); await p.click('#syncForm button');
   await p.waitForFunction(() => Object.values(nodes).some(n => n.name === 'From my phone'));
   assert.equal(await p.locator('.node').count(), 1, 'Sheet tree replaced the example tree');
 

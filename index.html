@@ -119,7 +119,11 @@ const save = () => {
 };
 
 // Sync through a Google Sheet (apps-script/Code.gs). Newest save wins; the Sheet keeps every older save as history.
+// Your Apps Script web app URL. Safe to publish: every read and write still needs the sync key.
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwIQWI8ZcEB0heOvvHfpn8gOqIBc4S7ZTN4iFex2MPzO1V3Sx7N3N_-XIY-EkJId6IU/exec";
+const FIXED_URL = SCRIPT_URL.startsWith("PASTE") ? "" : SCRIPT_URL;
 let sync = {}; try { sync = JSON.parse(localStorage.getItem(KEY + "-sync")) || {}; } catch {}
+if (FIXED_URL && sync.key) sync.url = FIXED_URL;
 let syncMsg = "", pushTimer;
 const setSync = m => { syncMsg = m; const el = document.getElementById("syncMsg"); if (el) el.textContent = m; };
 const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -220,9 +224,9 @@ function panel() {
         return `<li><button data-go="${g.id}"><span>${esc(g.name)}</span><span class="bar"><span style="width:${t ? m / t * 100 : 0}%"></span></span><span class="meta">${m} / ${t} mastered</span></button></li>`; }).join("") || `<li class="hint">No goals yet.</li>`}</ul></section>
       <hr><section><div class="eyebrow">Sync across devices</div>${sync.url
         ? `<p class="hint" id="syncMsg" role="status">${esc(syncMsg)}</p><div class="row"><button id="syncNow">Sync now</button><button id="syncOff">Disconnect</button></div>`
-        : `<form id="syncForm" class="row"><input id="syncUrl" type="url" placeholder="Apps Script web app URL" aria-label="Apps Script web app URL" required>
+        : `<form id="syncForm" class="row">${FIXED_URL ? "" : `<input id="syncUrl" type="url" placeholder="Apps Script web app URL" aria-label="Apps Script web app URL" required>`}
            <input id="syncKey" type="password" placeholder="Sync key" aria-label="Sync key" required><button class="primary">Connect</button></form>
-           <p class="hint">Set up a Google Sheet once (see README). Works on the GitHub Pages link, not inside the Claude preview.</p>`}</section>
+           <p class="hint">${FIXED_URL ? "Enter your sync key once on each device." : "Set up a Google Sheet once (see README)."} Works on the GitHub Pages link, not inside the Claude preview.</p>`}</section>
       <hr><div class="row"><button id="restore">Restore example tree</button><button id="clear" class="danger">Clear all</button></div>`;
     return;
   }
@@ -247,7 +251,7 @@ panelEl.addEventListener("submit", e => {
   e.preventDefault();
   if (e.target.id === "newGoal") { const id = uid(); nodes[id] = { id, name: goalName.value.trim(), type: "goal", parent: null, status: "locked", notes: "" }; selected = id; }
   if (e.target.id === "syncForm") {
-    sync = { url: syncUrl.value.trim(), key: syncKey.value };
+    sync = { url: FIXED_URL || syncUrl.value.trim(), key: syncKey.value.trim() };
     try { localStorage.setItem(KEY + "-sync", JSON.stringify(sync)); } catch {}
     panel(); pull(true); return; // a newly connected device takes the Sheet's tree, so it never overwrites it
   }
