@@ -264,7 +264,7 @@ function blocked(n, s) {
   return "";
 }
 // Next steps: what you're learning now, then what you can start now
-const nextSteps = () => Object.values(nodes).filter(n => n.status === "learning" || (n.status === "locked" && !blocked(n, "learning")))
+const nextSteps = () => items().filter(n => n.status === "learning" || (n.status === "locked" && !blocked(n, "learning")))
   .sort((a, b) => (a.status === "learning" ? 0 : 1) - (b.status === "learning" ? 0 : 1));
 
 // Layout, inside to outside: a node's ring = 1 + the longest chain of things it needs.
@@ -453,7 +453,6 @@ function panel() {
     el.innerHTML = `<section><div class="eyebrow">New goal or dream</div>
       <form id="newGoal" class="row"><input id="goalName" placeholder="e.g. Become a pilot" aria-label="Goal name" required><button class="primary">Add</button></form>
       <p class="hint">It goes on the outer edge. Then add the skills it needs; the first ones connect to You.</p></section><hr>
-      ${(ns => ns.length ? `<section><div class="eyebrow">Next steps</div>${list(ns.slice(0, 6), stepMeta, "")}</section><hr>` : "")(nextSteps())}
       <section><div class="eyebrow">Life areas</div><ul class="subs">${areas().map(a => `<li><button data-go="${a.id}"><span class="name">${a.icon ? esc(a.icon) + " " : ""}${esc(areaPath(a))}</span><span class="meta">${members(a).filter(x => !x.parent).length} dreams${a.closed ? " · hidden" : ""}</span></button></li>`).join("")}</ul>
         <form id="newArea" class="row"><input id="areaName" placeholder="New area, e.g. Fitness" aria-label="New life area" required><button>Add area</button></form></section><hr>
       <section><div class="eyebrow">Your dreams</div><ul class="goals">${goals.map(g => { const [m, t] = progress(g.id);

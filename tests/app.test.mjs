@@ -284,3 +284,11 @@ test('put one skill branch of a dream into another area (e.g. Cycling)', async (
   assert.equal(await p.evaluate(`areaOf(${f('Zone 2 training')}).name`), 'Fitness');
   await p.close();
 });
+
+test('home has no Next steps list; areas are never listed as steps', async () => {
+  const p = await b.newPage();
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  assert.doesNotMatch(await p.locator('#panel').innerText(), /NEXT STEPS/i);
+  assert.equal(await p.evaluate(() => { for (const a of areas()) a.status = 'locked'; return nextSteps().filter(isArea).length; }), 0);
+  await p.close();
+});
