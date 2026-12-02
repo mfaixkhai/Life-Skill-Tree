@@ -52,6 +52,7 @@ body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); ove
 .node.path text { fill: var(--path); }
 .node.dim { opacity: .35; }
 .node.area .shape { fill: var(--sky-2); stroke: var(--goal); stroke-width: 2.5; }
+.node .shape.inner { fill: none; }
 .node.area .shape.inner { stroke-width: 1; opacity: .6; }
 .node.area text { fill: var(--fg); font: 13px var(--display); }
 .node.area.closed .shape { stroke-dasharray: 5 4; }
@@ -299,12 +300,17 @@ function wrap(text, max) {
 }
 const label = (lines, x, y, attrs = "") => `<text x="${x}" y="${y}" ${attrs}>${lines.map((l, i) => `<tspan x="${x}" dy="${i ? "1.15em" : 0}">${esc(l)}</tspan>`).join("")}</text>`;
 
-const SIZE = { goal: 20, skill: 14, knowledge: 11, area: 26 };
+// Shapes: life area = circle, sub-area = gate (arch), dream = star, skill = hexagon, knowledge = open book
+const SIZE = { goal: 24, skill: 15, knowledge: 15, area: 26 };
+const pts = (n, r, rot = -Math.PI / 2, r2) => Array.from({ length: n }, (_, i) => { const rr = r2 && i % 2 ? r2 : r, a = rot + i * 2 * Math.PI / n; return `${(Math.cos(a) * rr).toFixed(1)},${(Math.sin(a) * rr).toFixed(1)}`; }).join(" ");
+const STAR = pts(10, 26, -Math.PI / 2, 11), HEX = pts(6, 16);
 function shape(n) {
-  if (isArea(n)) return `<circle class="shape" r="26"/><circle class="shape inner" r="20"/>`;
-  if (n.type === "goal") return `<rect class="shape" x="-20" y="-20" width="40" height="40" rx="4" transform="rotate(45)"/>`;
-  if (n.type === "knowledge") return `<rect class="shape" x="-11" y="-11" width="22" height="22" rx="3"/>`;
-  return `<circle class="shape" r="14"/>`;
+  if (isArea(n)) return areaOf(n)
+    ? `<path class="shape" d="M-19 20V-1A19 19 0 0 1 19 -1V20Z"/><path class="shape inner" d="M-9 20V4A9 9 0 0 1 9 4V20"/>` // gate
+    : `<circle class="shape" r="26"/><circle class="shape inner" r="20"/>`;
+  if (n.type === "goal") return `<polygon class="shape" points="${STAR}" stroke-linejoin="round"/>`;
+  if (n.type === "knowledge") return `<path class="shape" d="M0 -8C-5 -12 -12 -12 -17 -10V11C-12 9 -5 9 0 13C5 9 12 9 17 11V-10C12 -12 5 -12 0 -8Z" stroke-linejoin="round"/><path class="shape inner" d="M0 -8V13"/>`;
+  return `<polygon class="shape" points="${HEX}" stroke-linejoin="round"/>`;
 }
 // Picture or icon inside the node; nodes with one are drawn bigger so it can be seen
 function art(n, r) {
