@@ -2,6 +2,14 @@
 
 Every change to the app is listed here, newest first. Each entry says what changed for the user (features, UI) and for the code (functions, data).
 
+## 0.3.0 — 2026-12-02
+
+### Added
+- Add to home screen: the app opens full screen like an installed app, with its own icon and the name "Skill Tree".
+
+### Fixed
+- On GitHub Pages, phones could show the page at desktop width (missing viewport tag).
+
 ## 0.2.1 — 2026-12-02
 
 ### Changed

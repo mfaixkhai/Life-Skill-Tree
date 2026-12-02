@@ -18,3 +18,10 @@ Without this, your tree is saved only in the browser you use.
 When a device connects, it loads the tree from the Sheet. After that, every change is saved to the Sheet; the newest save wins. Every save is a new row, so you can recover an older version from the Sheet.
 
 Sync does not work inside the Claude artifact preview, because that preview cannot reach Google.
+
+## Add to home screen (full screen app)
+
+- **iPhone**: open the app link in **Safari** → Share → **Add to Home Screen** → turn on **Open as Web App** if shown → Add. Open it from the new icon.
+- **Android (Chrome)**: ⋮ → **Install app** or **Add to Home screen**.
+- Still shows the address bar? Delete the icon and add it again; the phone saves the settings when the icon is added.
+- On iPhone the home-screen app has its own storage, separate from Safari: connect sync once inside it with your key.
