@@ -12,7 +12,8 @@ Without this, your tree is saved only in the browser you use.
 2. **Extensions → Apps Script**. Delete the sample code, paste `apps-script/Code.gs`, and save.
 3. **Project Settings → Script properties → Add**: `TREE_KEY` = a password only you know.
 4. **Deploy → New deployment → Web app**. *Execute as*: **Me**, *Who has access*: **Anyone**. Deploy, approve access, copy the web app URL.
-5. Open the app from the GitHub Pages link. In the panel under **Sync across devices**, paste the URL and your key, then **Connect**. Do the same on each device.
+5. Put the web app URL in `SCRIPT_URL` near the top of the script in `index.html` and commit. (Already done for this repo's Sheet.)
+6. Open the app from the GitHub Pages link. Under **Sync across devices**, type your key, then **Connect**. Do the same on each device.
 
 When a device connects, it loads the tree from the Sheet. After that, every change is saved to the Sheet; the newest save wins. Every save is a new row, so you can recover an older version from the Sheet.
 

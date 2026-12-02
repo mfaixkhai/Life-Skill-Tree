@@ -2,6 +2,12 @@
 
 Every change to the app is listed here, newest first. Each entry says what changed for the user (features, UI) and for the code (functions, data).
 
+## 0.2.1 — 2026-12-02
+
+### Changed
+- The Google Sheet link is now built into the app. On a new device you only type your sync key, then Connect.
+- Spaces around the sync key are ignored.
+
 ## 0.2.0 — 2026-12-02
 
 ### Added
