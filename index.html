@@ -51,6 +51,26 @@ body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); ove
 .node.path .shape { stroke: var(--path); stroke-width: 3; filter: url(#glow); }
 .node.path text { fill: var(--path); }
 .node.dim { opacity: .35; }
+.node.area .shape { fill: var(--sky-2); stroke: var(--goal); stroke-width: 2.5; }
+.node .shape.inner { fill: none; }
+.node.area .shape.inner { stroke-width: 1; opacity: .6; }
+.node.area text { fill: var(--fg); font: 13px var(--display); }
+.node.area.closed .shape { stroke-dasharray: 5 4; }
+.edge.area { stroke: var(--goal); opacity: .5; stroke-width: 2.5; }
+.edge.area.lit { stroke: var(--path); opacity: 1; } /* lit wins over the area colour */
+.crumb[hidden] { display: none; }
+.crumb { display: flex; align-items: center; gap: 10px; margin-top: 10px; pointer-events: auto; flex-wrap: wrap; }
+.crumb span { color: var(--fg); font: 15px var(--display); }
+.toast[hidden] { display: none; }
+.toast .row { justify-content: center; margin-top: 8px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top,0px) + 92px); z-index: 5; max-width: min(92vw, 420px);
+  background: var(--sky-2); border: 1px solid var(--learn); color: var(--fg); padding: 8px 14px; border-radius: 8px; font-size: 13px; text-align: center; }
+.node .badge { fill: var(--learn); font: 11px var(--body); text-anchor: start; stroke-width: 3px; }
+.cut { cursor: pointer; } .cut circle { fill: var(--sky-2); stroke: var(--danger); stroke-width: 2; } .cut text { fill: var(--danger); font: 12px var(--body); text-anchor: middle; dominant-baseline: central; }
+.edge.tmp { stroke: var(--learn); stroke-width: 3; stroke-dasharray: 6 5; }
+#map.linking { cursor: crosshair; }
+.node.target .shape, .hub.target .hub-ring { stroke: var(--learn); stroke-width: 4; }
+.hub .emoji { text-anchor: middle; dominant-baseline: central; }
 .node .emoji { text-anchor: middle; dominant-baseline: central; stroke: none; fill: var(--fg); }
 .hub text { fill: var(--fg); font: 18px var(--display); text-anchor: middle; }
 
@@ -58,7 +78,9 @@ header { position: fixed; top: 0; left: 0; padding: calc(env(safe-area-inset-top
 h1 { font: 24px var(--display); margin: 0; letter-spacing: .04em; }
 .legend { display: flex; gap: 12px; color: var(--muted); font-size: 12px; margin-top: 4px; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; border: 2px solid var(--dim); vertical-align: -1px; }
-.zoom { position: fixed; left: max(16px, env(safe-area-inset-left,0px)); bottom: calc(env(safe-area-inset-bottom,0px) + 16px); display: flex; gap: 6px; }
+.zoom { position: fixed; flex-wrap: wrap; right: max(16px, env(safe-area-inset-right,0px)); pointer-events: none; left: max(16px, env(safe-area-inset-left,0px)); bottom: calc(env(safe-area-inset-bottom,0px) + 16px); display: flex; gap: 6px; }
+.zoom button { pointer-events: auto; }
+#zmove[aria-pressed="true"] { border-color: var(--learn); color: var(--learn); }
 #panel { display: flex; flex-direction: column; gap: 16px; }
 .handle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; padding: 0; color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
 .handle::after { content: "Hide ›"; letter-spacing: 0; text-transform: none; font-size: 13px; color: var(--fg); }
@@ -91,7 +113,8 @@ button:hover { border-color: var(--dim); }
 button.primary { background: var(--goal); color: var(--sky); border-color: var(--goal); font-weight: 600; }
 button.danger { color: var(--danger); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
-.row > input { flex: 1; min-width: 0; }
+.row > input, .row > select { flex: 1; min-width: 0; }
+.linkrow button.name { text-align: left; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; }
 .seg button[aria-pressed="true"].locked { background: var(--line); }
@@ -123,6 +146,22 @@ section { display: flex; flex-direction: column; gap: 10px; }
 .linkrow .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--dim); flex: none; }
 .dot.learning { border-color: var(--learn); background: #12302f; }
+.tree { display: flex; flex-direction: column; gap: 6px; }
+.tree summary, .tree .leaf { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--sky-2); }
+.tree summary { cursor: pointer; list-style: none; }
+.tree summary::-webkit-details-marker { display: none; }
+.tree summary::before, .tree .leaf::before { content: "▸"; width: 10px; color: var(--muted); flex: none; transition: transform .15s; }
+.tree .leaf::before { content: ""; }
+.tree details[open] > summary::before { transform: rotate(90deg); }
+.tree .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tree .go { padding: 2px 10px; flex: none; }
+.tree-kids { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 0 14px; padding-left: 8px; border-left: 1px solid var(--line); }
+.drop { display: flex; flex-direction: column; gap: 10px; }
+.drop > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.drop > summary::-webkit-details-marker { display: none; }
+.drop > summary::before { content: "▸"; transition: transform .15s; }
+.drop[open] > summary::before { transform: rotate(90deg); }
+.dot.area { border-color: var(--goal); border-radius: 3px; }
 .dot.mastered { border-color: var(--master); background: var(--master); }
 hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 @media (prefers-reduced-motion: no-preference) { #world { transition: transform .25s ease-out; } #map.drag #world { transition: none; } }
@@ -135,8 +174,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 <header>
   <h1>Life Skill Tree</h1>
   <div class="legend"><span><i></i>Locked</span><span><i style="border-color:var(--learn)"></i>Learning</span><span><i style="border-color:var(--master)"></i>Mastered</span></div>
+  <nav id="crumb" class="crumb" hidden><button id="up">← Back</button><span id="where"></span></nav>
 </header>
-<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<div class="zoom"><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button><button id="zmove" aria-pressed="false" title="Choose what dragging a node moves">Move: Branch</button><button id="zview" aria-pressed="false" title="Areas, or every skill on one map">🌳 Whole tree</button></div>
 <aside id="sheet"><button id="toggle" class="handle" aria-expanded="true" aria-controls="panel">Panel</button><div id="panel"></div></aside>
 
 <script>
@@ -160,10 +201,15 @@ function sample() {
   add("Hiragana & katakana", "knowledge", g3, "mastered"); const j = add("Grammar", "skill", g3); add("Particles", "knowledge", j, "learning"); add("Listening practice", "skill", g3, "learning");
   const g4 = add("Busk in Tokyo", "goal", null, "locked", "Needs two other dreams first.");
   n[g4].links = [g1, g3];
+  // Life areas: like a class's start in a game, each is the gate its dreams' first skills grow from
+  const area = (name, icon, ...dreams) => { const id = add(name, "area", null); n[id].icon = icon; for (const d of dreams) n[d].area = id; };
+  area("Music", "🎸", g1, g4); area("Fitness", "🏃", g2); area("Languages", "🗣️", g3);
   return n;
 }
 let nodes; try { nodes = JSON.parse(localStorage.getItem(KEY)) || sample(); } catch { nodes = sample(); }
 let profile = {}; try { profile = JSON.parse(localStorage.getItem(KEY + "-me")) || {}; } catch {}
+let scope = null; // the area you're inside (null = the main map with You and your areas)
+let whole = false; try { whole = localStorage.getItem(KEY + "-view") === "whole"; } catch {} // show every area's skills at once
 let selected = null, editing = false, view = { x: 0, y: 0, k: 1 };
 let savedAt = 0; try { savedAt = Number(localStorage.getItem(KEY + "-at")) || 0; } catch {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(nodes)); localStorage.setItem(KEY + "-me", JSON.stringify(profile)); localStorage.setItem(KEY + "-at", savedAt); } catch {} };
@@ -201,15 +247,37 @@ async function pull(preferRemote) {
 
 // Graph helpers. A node "needs" its children plus any linked nodes; those sit nearer "You".
 const kids = id => Object.values(nodes).filter(n => n.parent === id);
+// Life areas: a gate between You and the first skills of the dreams inside it
+const isArea = n => n?.type === "area";
+const areas = () => Object.values(nodes).filter(isArea);
+const rootOf = n => { while (n.parent && nodes[n.parent]) n = nodes[n.parent]; return n; };
+// An area can sit inside another area (a sub-area); `area` on an area points to its parent area
+// A node's area is the nearest one set on it or on anything it leads to (so a whole branch moves together)
+const areaOf = n => {
+  if (isArea(n)) { const a = nodes[n.area]; return isArea(a) && a !== n ? a : null; }
+  for (let x = n, i = 0; x && i < 1000; x = nodes[x.parent], i++) if (isArea(nodes[x.area])) return nodes[x.area];
+  return null;
+};
+// The branches that start in this area: dreams, or skills whose area differs from what they lead to
+const branchTop = x => !x.parent || areaOf(nodes[x.parent]) !== areaOf(x);
+const inside = (a, evenIfFolded) => a.closed && !evenIfFolded ? [] : [...subAreas(a), ...items().filter(x => areaOf(x) === a && branchTop(x))];
+const chain = a => { const out = []; for (let x = a; x && !out.includes(x); x = areaOf(x)) out.push(x); return out; }; // the area and every area around it
+const subAreas = a => areas().filter(x => areaOf(x) === a);
+const members = a => Object.values(nodes).filter(n => !isArea(n) && areaOf(n) && chain(areaOf(n)).includes(a));
+const hidden = n => chain(areaOf(n)).some(a => a.closed); // any area around it is folded
+const areaPath = a => chain(a).reverse().map(x => x.name).join(" › ");
+const items = () => Object.values(nodes).filter(n => !isArea(n));
 const desc = id => kids(id).flatMap(c => [c, ...desc(c.id)]);
-const needs = n => [...kids(n.id), ...(n.links || []).map(id => nodes[id]).filter(Boolean)];
+const needs = n => [...kids(n.id), ...(n.links || []).map(id => nodes[id]).filter(x => x && !isArea(x))];
+// Extra gates a node also grows from (drawn and lit, but never block its status)
+const gatesOf = n => (n.links || []).map(id => nodes[id]).filter(isArea);
 const usedBy = n => Object.values(nodes).filter(m => m.id === n.parent || m.links?.includes(n.id));
 // Everything on the way from "You" to this node
 function before(id) { const seen = new Set(), walk = n => { for (const p of needs(n)) if (!seen.has(p.id)) { seen.add(p.id); walk(p); } }; if (nodes[id]) walk(nodes[id]); return seen; }
-const progress = id => { const b = [...before(id)].map(i => nodes[i]); return [b.filter(n => n.status === "mastered").length, b.length]; };
-const starters = () => Object.values(nodes).filter(n => !needs(n).length);
+const progress = id => { const b = isArea(nodes[id]) ? members(nodes[id]) : [...before(id)].map(i => nodes[i]); return [b.filter(n => n.status === "mastered").length, b.length]; };
+const starters = () => items().filter(n => !needs(n).length);
 // A link is allowed unless it already exists or would make a loop (A needs B needs A)
-const linkable = n => { const mine = before(n.id); return Object.values(nodes).filter(m => m.id !== n.id && !mine.has(m.id) && !before(m.id).has(n.id)); };
+const linkable = n => { const mine = before(n.id); return items().filter(m => m.id !== n.id && !mine.has(m.id) && !before(m.id).has(n.id)); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -222,26 +290,30 @@ function blocked(n, s) {
   return "";
 }
 // Next steps: what you're learning now, then what you can start now
-const nextSteps = () => Object.values(nodes).filter(n => n.status === "learning" || (n.status === "locked" && !blocked(n, "learning")))
+const nextSteps = () => items().filter(n => n.status === "learning" || (n.status === "locked" && !blocked(n, "learning")))
   .sort((a, b) => (a.status === "learning" ? 0 : 1) - (b.status === "learning" ? 0 : 1));
 
 // Layout, inside to outside: a node's ring = 1 + the longest chain of things it needs.
 // Basics sit next to "You"; a dream sits on the outer edge. Each dream gets an angle slice by its leaf count.
 function layout() {
-  const pos = {}, all = Object.values(nodes), lv = {}, busy = new Set();
-  const level = n => { if (lv[n.id]) return lv[n.id]; if (busy.has(n.id)) return 1; busy.add(n.id); return lv[n.id] = 1 + Math.max(0, ...needs(n).map(level)); };
-  const leaves = id => { const k = kids(id); return k.length ? k.reduce((s, c) => s + leaves(c.id), 0) : 1; };
+  const pos = {}, S = whole ? null : nodes[scope] || null, base = S ? chain(S).length : 0, lv = {}, busy = new Set();
+  // Inside an area: only its gates and skills. On the main map: the top areas and anything without an area.
+  const shown = n => whole || (S ? n !== S && (isArea(n) ? chain(n) : chain(areaOf(n))).includes(S) : !areaOf(n));
+  const all = Object.values(nodes).filter(shown);
+  const level = n => { if (isArea(n)) return chain(n).length - base; if (lv[n.id]) return lv[n.id]; if (busy.has(n.id)) return 1; busy.add(n.id);
+    const pre = needs(n).filter(shown); return lv[n.id] = pre.length ? 1 + Math.max(...pre.map(level)) : areaOf(n) ? chain(areaOf(n)).length - base + 1 : 1; };
+  const leaves = id => { const k = kids(id).filter(c => !branchTop(c)); return k.length ? k.reduce((s, c) => s + leaves(c.id), 0) : 1; };
   const count = []; for (const n of all) { const l = level(n); count[l] = (count[l] || 0) + 1; }
-  // Each ring grows when it gets crowded: every node gets ~100px of circumference
-  const R = [70]; for (let l = 1; l < count.length; l++) R[l] = Math.max(l === 1 ? 140 : R[l - 1] + 130, (count[l] || 0) * 100 / (2 * Math.PI));
-  // dx/dy = how far the user dragged a node; the things it needs move with it
-  const share = n => leaves(n.id) + (n.parent ? 0 : 2);
+  const R = [70]; for (let l = 1; l < count.length; l++) R[l] = Math.max(l === 1 ? 140 : R[l - 1] + 100, (count[l] || 0) * 100 / (2 * Math.PI));
+  const inner = a => S || whole ? inside(a, true) : []; // on the main map an area is one closed star; tap it to go inside
+  const share = n => isArea(n) ? (inner(n).reduce((s, d) => s + share(d), 0) || 3) : leaves(n.id) + (branchTop(n) ? 2 : 0);
   const place = (list, a0, a1, ox, oy) => {
     const total = list.reduce((s, n) => s + share(n), 0); let a = a0;
     for (const n of list) { const span = (a1 - a0) * share(n) / total, mid = a + span / 2, nx = ox + (n.dx || 0), ny = oy + (n.dy || 0), r = R[level(n)];
-      pos[n.id] = { x: Math.cos(mid) * r + nx, y: Math.sin(mid) * r + ny }; place(kids(n.id), a, a + span, nx, ny); a += span; }
+      pos[n.id] = { x: Math.cos(mid) * r + nx, y: Math.sin(mid) * r + ny };
+      place(isArea(n) ? inner(n) : kids(n.id).filter(c => !branchTop(c)), a, a + span, nx, ny); a += span; }
   };
-  place(kids(null), -Math.PI / 2, Math.PI * 1.5, 0, 0); return pos;
+  place(S ? inside(S, true) : kids(null).filter(n => !areaOf(n)), -Math.PI / 2, Math.PI * 1.5, 0, 0); return pos;
 }
 
 // Long names wrap onto more lines
@@ -254,11 +326,19 @@ function wrap(text, max) {
 }
 const label = (lines, x, y, attrs = "") => `<text x="${x}" y="${y}" ${attrs}>${lines.map((l, i) => `<tspan x="${x}" dy="${i ? "1.15em" : 0}">${esc(l)}</tspan>`).join("")}</text>`;
 
-const SIZE = { goal: 20, skill: 14, knowledge: 11 };
+// Shapes: life area = circle, sub-area = torii gate, dream = star, skill = hexagon, knowledge = open book
+const SIZE = { goal: 24, skill: 15, knowledge: 15, area: 26 };
+const pts = (n, r, rot = -Math.PI / 2, r2) => Array.from({ length: n }, (_, i) => { const rr = r2 && i % 2 ? r2 : r, a = rot + i * 2 * Math.PI / n; return `${(Math.cos(a) * rr).toFixed(1)},${(Math.sin(a) * rr).toFixed(1)}`; }).join(" ");
+const STAR = pts(10, 26, -Math.PI / 2, 11), HEX = pts(6, 16);
 function shape(n) {
-  if (n.type === "goal") return `<rect class="shape" x="-20" y="-20" width="40" height="40" rx="4" transform="rotate(45)"/>`;
-  if (n.type === "knowledge") return `<rect class="shape" x="-11" y="-11" width="22" height="22" rx="3"/>`;
-  return `<circle class="shape" r="14"/>`;
+  if (isArea(n)) return areaOf(n)
+    ? `<rect class="shape" x="-14" y="-10" width="5" height="30" rx="1"/><rect class="shape" x="9" y="-10" width="5" height="30" rx="1"/>
+       <rect class="shape" x="-19" y="-3" width="38" height="4" rx="1"/><rect class="shape" x="-2" y="-9" width="4" height="6"/>
+       <path class="shape" d="M-25 -17Q0 -11 25 -17L23 -10Q0 -6 -23 -10Z" stroke-linejoin="round"/>` // gate: a torii (Shinto shrine gate)
+    : `<circle class="shape" r="26"/><circle class="shape inner" r="20"/>`;
+  if (n.type === "goal") return `<polygon class="shape" points="${STAR}" stroke-linejoin="round"/>`;
+  if (n.type === "knowledge") return `<path class="shape" d="M0 -8C-5 -12 -12 -12 -17 -10V11C-12 9 -5 9 0 13C5 9 12 9 17 11V-10C12 -12 5 -12 0 -8Z" stroke-linejoin="round"/><path class="shape inner" d="M0 -8V13"/>`;
+  return `<polygon class="shape" points="${HEX}" stroke-linejoin="round"/>`;
 }
 // Picture or icon inside the node; nodes with one are drawn bigger so it can be seen
 function art(n, r) {
@@ -268,60 +348,79 @@ function art(n, r) {
 }
 
 function draw() { drawMap(); panel(); }
+// What glows: the selected node and everything on the way to it (with its areas); for "You", the areas and starting skills
+function pathSet() {
+  const sel = nodes[selected];
+  return selected === "you" ? new Set([...starters().map(n => n.id), ...areas().map(a => a.id)])
+    : isArea(sel) ? new Set([...chain(sel).map(a => a.id), ...members(sel).filter(m => !needs(m).length).map(m => m.id), ...areas().filter(a => chain(a).includes(sel)).map(a => a.id)])
+    : sel ? new Set([selected, ...before(selected), ...[...before(selected)].concat(selected).flatMap(id => [areaOf(nodes[id]), ...gatesOf(nodes[id])].flatMap(chain)).map(a => a.id)]) : null;
+}
 function drawMap() {
   const pos = layout(), w = document.getElementById("world");
   // Selected node: it and everything before it glow white. "You": your starting skills glow.
-  const path = selected === "you" ? new Set(starters().map(n => n.id)) : nodes[selected] ? new Set([selected, ...before(selected)]) : null;
-  let edges = "", ns = "";
+  const path = pathSet();
+  let edges = "", ns = "", cuts = "";
   for (const n of Object.values(nodes)) {
-    const p = pos[n.id], pre = needs(n);
+    const p = pos[n.id]; if (!p) continue; // inside a hidden area
+    const pre = needs(n).filter(q => pos[q.id]), gate = areaOf(n);
     const line = (q, from, cls) => `<line class="edge ${cls}${path && path.has(n.id) && (from === "you" || path.has(from)) ? " lit" : ""}" x1="${q.x}" y1="${q.y}" x2="${p.x}" y2="${p.y}"/>`;
-    if (!pre.length) edges += line({ x: 0, y: 0 }, "you", n.status);
-    for (const q of pre) edges += line(pos[q.id], q.id, (n.status !== "locked" ? n.status : "") + (q.parent === n.id ? "" : " link"));
-    const big = n.img || n.icon ? 1.5 : 1, r = SIZE[n.type] * big;
+    const at = q => q && pos[q.id] ? [pos[q.id], q.id] : [{ x: 0, y: 0 }, whole ? "you" : scope || "you"]; // the area you're in sits in the centre
+    const onPath = q => n.id === selected || q.id === selected; // cross-links only show for the node you tapped
+    const cut = (q, pq) => { if (n.id === selected) cuts += `<g class="cut" data-cut="${n.id}|${q.id}" role="button" aria-label="Cut the connection to ${esc(q.name)}" transform="translate(${(p.x + pq.x) / 2},${(p.y + pq.y) / 2})"><circle r="11"/><text>✂</text></g>`; };
+    let extra = needs(n).length - pre.length; // needs from other areas: a badge, not a long line
+    if (isArea(n)) edges += line(...at(gate), "area");
+    else if (!pre.length) edges += line(...at(gate), n.status);
+    for (const q of gatesOf(n)) { if (pos[q.id]) { edges += line(pos[q.id], q.id, "area link"); cut(q, pos[q.id]); } else if (q.id !== scope) extra++; }
+    for (const q of pre) { const link = q.parent !== n.id, far = link || branchTop(q); // a link, or a child that lives in another gate
+      if (far && !onPath(q)) { extra++; continue; }
+      edges += line(pos[q.id], q.id, (n.status !== "locked" ? n.status : "") + (link ? " link" : "")); if (link) cut(q, pos[q.id]); }
+    const big = isArea(n) ? 1 : n.img || n.icon ? 1.5 : 1, r = SIZE[n.type] * big;
     const lines = wrap(n.name, n.type === "goal" ? 18 : 14);
     let lab;
     if (n.type === "goal") { // dream labels point away from the hub so they never cover it
       const d = Math.hypot(p.x, p.y) || 1, ux = p.x / d, uy = p.y / d, lift = uy < -.3 ? (lines.length - 1) * 17 : 0;
       lab = label(lines, Math.round(ux * (r + 16)), Math.round(uy * (r + 20) + 5 - lift), `style="text-anchor:${ux > .3 ? "start" : ux < -.3 ? "end" : "middle"}"`);
-    } else lab = label(lines, 0, Math.round(r + 16));
-    const cls = `node ${n.type} ${n.status}${n.id === selected ? " sel" : ""}${n.status === "learning" ? " next" : ""}${path ? (path.has(n.id) ? " path" : " dim") : ""}`;
-    ns += `<g class="${cls}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${n.status}" transform="translate(${p.x},${p.y})">
-      <circle class="ring" r="${r + 12}" fill="none"/><g transform="scale(${big})">${shape(n)}</g>${art(n, Math.round(r * .82))}${lab}</g>`;
+    } else lab = label(isArea(n) && !scope && !whole ? [...lines, `${members(n).length} inside ›`] : lines, 0, Math.round(r + 16));
+    const cls = `node ${n.type} ${n.status || ""}${n.closed ? " closed" : ""}${n.id === selected ? " sel" : ""}${n.status === "learning" ? " next" : ""}${path ? (path.has(n.id) ? " path" : " dim") : ""}`;
+    ns += `<g class="${cls}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}${n.status ? ", " + n.status : ""}" transform="translate(${p.x},${p.y})">
+      <circle class="ring" r="${r + 12}" fill="none"/><g transform="scale(${big})">${shape(n)}</g>${art(n, Math.round(isArea(n) ? 15 : r * .82))}${lab}${extra > 0 ? `<text class="badge" x="${r + 4}" y="${-r}">🔗${extra}</text>` : ""}</g>`;
   }
-  const me = profile.name || "You";
-  const hub = `<g class="hub${selected === "you" ? " sel" : ""}" data-id="you" tabindex="0" role="button" aria-label="Your profile">
+  const me = profile.name || "You", C = whole ? null : nodes[scope];
+  const hub = C ? `<g class="hub center${selected === C.id ? " sel" : ""}" data-id="${C.id}" tabindex="0" role="button" aria-label="${esc(C.name)}: details">
+    <circle class="hub-bg" r="60"/>${C.icon ? `<text class="emoji" y="-10" style="font-size:30px">${esc(C.icon)}</text>${label(wrap(C.name, 12), 0, 30)}` : label(wrap(C.name, 10), 0, 6)}<circle class="hub-ring" r="60"/></g>`
+    : `<g class="hub${selected === "you" ? " sel" : ""}" data-id="you" tabindex="0" role="button" aria-label="Your profile">
     <circle class="hub-bg" r="70"/>${profile.img ? `<clipPath id="cyou"><circle r="66"/></clipPath><image href="${esc(profile.img)}" x="-66" y="-66" width="132" height="132" clip-path="url(#cyou)" preserveAspectRatio="xMidYMid slice"/>${label(wrap(me, 16), 0, 94)}` : label(wrap(me, 10), 0, 6)}
     <circle class="hub-ring" r="70"/></g>`;
-  w.innerHTML = edges + hub + ns;
+  w.innerHTML = edges + hub + ns + cuts;
   w.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
 }
 
 // The part of the screen the tree can use: below the title, above the zoom buttons, beside or above the panel
 function area() {
   const r = document.getElementById("map").getBoundingClientRect(), sh = sheet.getBoundingClientRect(), wide = innerWidth > 720;
-  const side = wide && !sheet.classList.contains("collapsed") ? sh.width : 0, top = 64, bottom = (wide ? 0 : sh.height) + 64;
+  const side = wide && !sheet.classList.contains("collapsed") ? sh.width : 0, top = 64, bottom = (wide ? 0 : sh.height) + document.querySelector(".zoom").offsetHeight + 28; // keep clear of the zoom buttons, however many rows
   return { top, w: r.width - side, h: r.height - top - bottom };
 }
-function fit() {
-  panel(); // draw the panel first so its real height is measured
-  const a = area(), pos = layout();
-  // fit the tree's real outline (plus room for labels), not a circle around "You"
-  const xs = [], ys = [];
-  for (const [id, p] of Object.entries(pos)) {
+// Zoom and centre so these nodes (and "You", if asked) fill the free area, with room for labels
+function frame(list, withHub) {
+  const a = area(), xs = withHub ? [-80, 80] : [], ys = withHub ? [-80, 100] : [];
+  for (const [id, p] of list) {
     xs.push(p.x); ys.push(p.y);
     const ux = p.x / (Math.hypot(p.x, p.y) || 1); // dream names stick out sideways, away from the hub
-    if (nodes[id].type === "goal" && Math.abs(ux) > .3) xs.push(p.x + Math.sign(ux) * 120);
+    if (nodes[id]?.type === "goal" && Math.abs(ux) > .3) xs.push(p.x + Math.sign(ux) * 120);
   }
-  const x0 = Math.min(-80, ...xs) - 70, x1 = Math.max(80, ...xs) + 70, y0 = Math.min(-80, ...ys) - 40, y1 = Math.max(100, ...ys) + 60;
+  if (!xs.length) { xs.push(0); ys.push(0); }
+  const x0 = Math.min(...xs) - 70, x1 = Math.max(...xs) + 70, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 60;
   const k = Math.min(1.6, a.w / (x1 - x0), a.h / (y1 - y0));
   view = { k, x: a.w / 2 - k * (x0 + x1) / 2, y: a.top + a.h / 2 - k * (y0 + y1) / 2 }; drawMap();
 }
-// Move the screen so this node sits in the middle of the free area, zoomed in enough to read
+function fit() {
+  panel(); // draw the panel first so its real height is measured
+  frame(Object.entries(layout()), true);
+}
+// Tapping a node fits its whole glowing path on screen
 function focus(id) {
-  const p = id === "you" ? { x: 0, y: 0 } : layout()[id]; if (!p) return drawMap();
-  const a = area(), k = Math.max(view.k, phone() ? .9 : 1);
-  view = { k, x: a.w / 2 - k * p.x, y: a.top + a.h / 2 - k * p.y }; drawMap();
+  const pos = layout(); frame([...(pathSet() || [])].filter(i => pos[i]).map(i => [i, pos[i]]), id === "you");
 }
 
 const pencil = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
@@ -330,10 +429,35 @@ const list = (arr, meta, empty) => arr.length ? `<ul class="subs">${arr.map(c =>
 const stepMeta = n => (n.status === "learning" ? "In progress" : "Ready to start") + (usedBy(n)[0] ? " · → " + esc(usedBy(n)[0].name) : "");
 const picField = (id, has) => `<label>Picture<input id="${id}" type="file" accept="image/*"></label>${has ? `<button id="${id}Del" type="button">Remove picture</button>` : ""}<p class="hint" id="imgMsg" role="status"></p>`;
 
+// Profile tree: only the top parents show; open each level (area › dream › skill › sub-skill) like a dropdown
+const openRows = new Set();
+const below = x => isArea(x) ? inside(x, true) : kids(x.id);
+const topRows = () => [...areas().filter(a => !areaOf(a)), ...items().filter(d => !d.parent && !areaOf(d))];
+function treeRows(list) {
+  return list.map(x => {
+    const ch = below(x), [m, t] = progress(x.id), name = `${x.icon ? esc(x.icon) + " " : ""}${esc(x.name)}`;
+    const head = `<span class="dot ${isArea(x) ? "area" : x.status}"></span><span class="name">${name}</span><span class="meta">${t ? `${m}/${t}` : isArea(x) ? "" : cap(x.status)}</span>
+      <button class="go" data-go="${x.id}" aria-label="Open ${esc(x.name)} on the map">›</button>`;
+    return ch.length ? `<details data-row="${x.id}"${openRows.has(x.id) ? " open" : ""}><summary>${head}</summary><div class="tree-kids">${treeRows(ch)}</div></details>`
+      : `<div class="leaf">${head}</div>`;
+  }).join("");
+}
+
+// Home list of life areas: top areas first, open one to see its sub-areas (gates)
+function areaRows(list) {
+  return list.map(a => {
+    const subs = subAreas(a), d = items().filter(x => !x.parent && areaOf(x) === a).length;
+    const head = `<span class="dot area"></span><span class="name">${a.icon ? esc(a.icon) + " " : ""}${esc(a.name)}</span><span class="meta">${d} dream${d === 1 ? "" : "s"}${a.closed ? " · hidden" : ""}</span>
+      <button class="go" data-go="${a.id}" aria-label="Open ${esc(a.name)}">›</button>`;
+    return subs.length ? `<details data-row="${a.id}"${openRows.has(a.id) ? " open" : ""}><summary>${head}</summary><div class="tree-kids">${areaRows(subs)}</div></details>` : `<div class="leaf">${head}</div>`;
+  }).join("");
+}
+
 function panel() {
   const el = document.getElementById("panel"), n = nodes[selected];
+  for (const d of el.querySelectorAll("details[data-row]")) d.open ? openRows.add(d.dataset.row) : openRows.delete(d.dataset.row); // keep open rows open after a redraw
   if (selected === "you") {
-    const all = Object.values(nodes), m = all.filter(x => x.status === "mastered").length, l = all.filter(x => x.status === "learning").length;
+    const all = items(), m = all.filter(x => x.status === "mastered").length, l = all.filter(x => x.status === "learning").length;
     if (editing) {
       el.innerHTML = `<section><div class="titlerow"><h2>Edit profile</h2><button id="done" class="primary">Done</button></div></section>
         <section><label>Name<input id="pName" value="${esc(profile.name || "")}" placeholder="Your name"></label>
@@ -345,18 +469,46 @@ function panel() {
         <div class="titlerow"><h2>${esc(profile.name || "You")}</h2><button id="edit" class="icon-btn" aria-label="Edit profile">${pencil}Edit</button></div></div>
         ${profile.about ? `<p class="desc">${esc(profile.about)}</p>` : `<p class="hint">Tap Edit to add your name, photo and a few words about you.</p>`}
         <div class="pills"><span class="pill mastered">${m} mastered</span><span class="pill learning">${l} learning</span><span class="pill">${all.length} total</span></div></section>
-      <section><div class="eyebrow">Starting skills (${starters().length})</div>${list(starters(), c => c.status === "mastered" ? "Mastered" : stepMeta(c), "Add a dream, then the skills it needs. The first ones connect here.")}</section>
-      <section><div class="eyebrow">Can do now</div>${list(nextSteps().slice(0, 8), stepMeta, "Nothing ready yet.")}</section>
-      <section><div class="eyebrow">Dreams</div>${list(all.filter(x => x.type === "goal"), c => { const [a, b] = progress(c.id); return `${a}/${b}`; }, "No dreams yet.")}</section><hr>
+      <section><div class="eyebrow">Your tree</div><div class="tree">${treeRows(topRows()) || `<p class="hint">Add a dream to start your tree.</p>`}</div></section>
+      <section><div class="eyebrow">Can do now</div>${list(nextSteps().slice(0, 5), stepMeta, "Nothing ready yet.")}</section><hr>
+      <div class="row"><button id="back">← Home</button></div>`;
+    return;
+  }
+  if (isArea(n)) {
+    const ms = members(n), [m, t] = progress(n.id), dreams = ms.filter(x => x.area === n.id);
+    if (editing) {
+      el.innerHTML = `<section><div class="crumbs">Life area</div><div class="titlerow"><h2>Edit</h2><button id="done" class="primary">Done</button></div></section>
+        <section><label>Name<input id="fName" value="${esc(n.name)}"></label>
+        <label>Icon<input id="fIcon" value="${esc(n.icon || "")}" maxlength="8" placeholder="An emoji, e.g. 💪"></label>
+        <label>Description<textarea id="fNotes" placeholder="What this part of your life is about">${esc(n.notes || "")}</textarea></label></section><hr>
+        <div class="row"><button id="back">← Home</button><button id="del" class="danger">Delete area</button></div>
+        <p class="hint">Deleting an area keeps its dreams and sub-areas; they move up one level.</p>`;
+      return;
+    }
+    el.innerHTML = `<section><div class="crumbs">${areaOf(n) ? "Life area in " + esc(areaPath(areaOf(n))) : "Life area"}</div>
+        <div class="titlerow"><h2>${n.icon ? esc(n.icon) + " " : ""}${esc(n.name)}</h2><button id="edit" class="icon-btn" aria-label="Edit ${esc(n.name)}">${pencil}Edit</button></div>
+        ${t ? `<div class="bar"><span style="width:${m / t * 100}%"></span></div><span class="meta">${m} / ${t} mastered</span>` : ""}
+        ${n.notes ? `<p class="desc">${esc(n.notes)}</p>` : ""}
+</section>
+      <section><div class="eyebrow">Sub-areas (${subAreas(n).length})</div>
+        ${subAreas(n).map(a => `<div class="row linkrow"><button class="name" data-go="${a.id}">${a.icon ? esc(a.icon) + " " : ""}${esc(a.name)} <span class="meta">${members(a).length} nodes</span></button></div>`).join("")}
+        <form id="newSub" class="row"><input id="subName" placeholder="New sub-area, e.g. Lean / Quality" aria-label="New sub-area" required><button>Add sub-area</button></form></section>
+      <section><div class="eyebrow">In this area (${dreams.length})</div>
+        ${dreams.map(d => { const [a, b] = progress(d.id); return `<div class="row linkrow"><button class="name" data-go="${d.id}">${d.icon ? esc(d.icon) + " " : ""}${esc(d.name)} <span class="meta">${a}/${b}</span></button><button data-unarea="${d.id}" aria-label="Take ${esc(d.name)} out of this area">Remove</button></div>`; }).join("") || `<p class="hint">Nothing here yet. Add a dream or a skill; everything under it comes along.</p>`}
+        <p class="hint">To put a skill or dream here, hold it on the map for a moment and drag it onto this gate.</p></section>
+      <section><div class="eyebrow">Starting skills</div>${list(ms.filter(x => !needs(x).length), c => c.status === "mastered" ? "Mastered" : stepMeta(c), "None yet.")}</section><hr>
       <div class="row"><button id="back">← Home</button></div>`;
     return;
   }
   if (!n) {
-    const goals = Object.values(nodes).filter(x => x.type === "goal");
+    const goals = items().filter(x => x.type === "goal");
     el.innerHTML = `<section><div class="eyebrow">New goal or dream</div>
       <form id="newGoal" class="row"><input id="goalName" placeholder="e.g. Become a pilot" aria-label="Goal name" required><button class="primary">Add</button></form>
-      <p class="hint">It goes on the outer edge. Then add the skills it needs; the first ones connect to You.</p></section><hr>
-      ${(ns => ns.length ? `<section><div class="eyebrow">Next steps</div>${list(ns.slice(0, 6), stepMeta, "")}</section><hr>` : "")(nextSteps())}
+      <p class="hint">It goes on the outer edge. Then add the skills it needs; the first ones connect to You.</p>
+      <p class="hint">Tap an area to go inside it. Hold any node and drag it onto another node (that one will need it) or onto a gate (it moves into that area).</p></section><hr>
+      <section><details class="drop" data-row="areas"${openRows.has("areas") ? " open" : ""}><summary class="eyebrow">Life areas (${areas().length})</summary>
+        <div class="tree">${areaRows(areas().filter(a => !areaOf(a)))}</div>
+        <form id="newArea" class="row"><input id="areaName" placeholder="New area, e.g. Fitness" aria-label="New life area" required><button>Add area</button></form></details></section><hr>
       <section><div class="eyebrow">Your dreams</div><ul class="goals">${goals.map(g => { const [m, t] = progress(g.id);
         return `<li><button data-go="${g.id}"><span>${esc(g.name)}</span><span class="bar"><span style="width:${t ? m / t * 100 : 0}%"></span></span><span class="meta">${m} / ${t} mastered</span></button></li>`; }).join("") || `<li class="hint">No dreams yet.</li>`}</ul></section>
       <hr><section><div class="eyebrow">Sync across devices</div>${sync.url
@@ -375,6 +527,7 @@ function panel() {
     el.innerHTML = `<section>${head}${n.img ? `<img class="avatar" src="${esc(n.img)}" alt="">` : ""}
         <div class="titlerow"><h2>${n.icon ? esc(n.icon) + " " : ""}${esc(n.name)}</h2><button id="edit" class="icon-btn" aria-label="Edit ${esc(n.name)}">${pencil}Edit</button></div>
         <div class="pills"><span class="pill ${n.status}">${cap(n.status)}</span><span class="pill">${TYPES[n.type]}</span></div>${bar}
+        ${(g => g.length ? `<p class="hint">⛩ Grows from: ${g.map(x => esc(areaPath(x))).join(", ")}</p>` : "")([areaOf(n), ...gatesOf(n)].filter(Boolean))}
         ${why ? `<p class="hint">🔒 ${esc(why)}</p>` : !pre.length && n.status === "locked" ? `<p class="hint">Starting point: you can begin this now.</p>` : ""}</section>
       <section><div class="eyebrow">Description</div>${n.notes ? `<p class="desc">${esc(n.notes)}</p>` : `<p class="hint">No description yet. Tap Edit to add one.</p>`}</section>
       <section><div class="eyebrow">Needs (${pre.length})</div>${list(pre, c => { const [cm, ct] = progress(c.id); return (c.parent === n.id ? "" : "Linked · ") + (ct ? `${cm}/${ct}` : TYPES[c.type]); },
@@ -391,14 +544,15 @@ function panel() {
       ${[...new Set(STATUS.map(s => s === n.status ? "" : blocked(n, s)).filter(Boolean))].map(w => `<p class="hint">🔒 ${esc(w)}</p>`).join("")}
       <label>Description<textarea id="fNotes" placeholder="What this means, books, courses, milestones…">${esc(n.notes || "")}</textarea></label>
       <label>Icon<input id="fIcon" value="${esc(n.icon || "")}" maxlength="8" placeholder="An emoji, e.g. 🏊"></label>
-      ${picField("fImg", n.img)}</section><hr>
+      ${picField("fImg", n.img)}
+      ${isArea(nodes[n.area]) ? `<button data-unarea="${n.id}" type="button">Take out of ${esc(areaPath(nodes[n.area]))}</button>` : ""}
+      <p class="hint">To move this into an area, hold it on the map and drag it onto a gate. Everything under it comes along.</p></section><hr>
     <section><div class="eyebrow">Add what this needs</div>
       <form id="newChild" class="row"><input id="childName" placeholder="Sub-skill or knowledge" aria-label="Sub-node name" required>
         <select id="childType" aria-label="Sub-node type"><option value="skill">Skill</option><option value="knowledge">Knowledge</option></select><button class="primary">Add</button></form></section>
-    <section><div class="eyebrow">Also needs, from other branches</div>
-      ${(n.links || []).filter(id => nodes[id]).map(id => `<div class="row linkrow"><span class="name">${esc(nodes[id].name)}</span><button data-unlink="${id}" aria-label="Remove link to ${esc(nodes[id].name)}">Remove</button></div>`).join("")}
-      ${opts.length ? `<form id="newLink" class="row"><select id="linkSel" aria-label="Node to link">${opts.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select><button class="primary">Link</button></form>`
-        : `<p class="hint">Nothing else can be linked without making a loop.</p>`}</section><hr>
+    <section><div class="eyebrow">Also needs or grows from</div>
+      ${(n.links || []).filter(id => nodes[id]).map(id => `<div class="row linkrow"><span class="name">${isArea(nodes[id]) ? "⛩ " + esc(areaPath(nodes[id])) : esc(nodes[id].name)}</span><button data-unlink="${id}" aria-label="Remove link to ${esc(nodes[id].name)}">Remove</button></div>`).join("")}
+      <p class="hint">To connect: hold a node on the map and drag it onto this one. This one will then need it. Tap ✂ on a line to cut it.</p></section><hr>
     <div class="row"><button id="back">← Home</button><button id="del" class="danger">Delete</button></div>`;
 }
 
@@ -420,6 +574,9 @@ panelEl.addEventListener("submit", e => {
     panel(); pull(true); return; // a newly connected device takes the Sheet's tree, so it never overwrites it
   }
   if (e.target.id === "newChild") { const id = uid(); nodes[id] = { id, name: childName.value.trim(), type: childType.value, parent: selected, status: "locked", notes: "" }; }
+  if (e.target.id === "toArea") { nodes[dreamSel.value].area = selected; }
+  if (e.target.id === "newSub") { const id = uid(); nodes[id] = { id, name: subName.value.trim(), type: "area", parent: null, area: selected, notes: "" }; }
+  if (e.target.id === "newArea") { const id = uid(); nodes[id] = { id, name: areaName.value.trim(), type: "area", parent: null, notes: "" }; }
   if (e.target.id === "newLink") { const n = nodes[selected]; n.links = [...(n.links || []), linkSel.value]; }
   save(); fit(); document.getElementById(e.target.id === "newLink" ? "linkSel" : "childName")?.focus();
 });
@@ -433,6 +590,7 @@ panelEl.addEventListener("change", async e => {
   }
   if (id === "pName") { profile.name = e.target.value.trim(); save(); drawMap(); return; }
   if (id === "pAbout") { profile.about = e.target.value; save(); return; }
+  if (id === "fArea") { if (e.target.value) n.area = e.target.value; else delete n.area; save(); fit(); return; }
   if (!n || !["fName", "fType", "fNotes", "fIcon"].includes(id)) return; // other fields must not redraw mid-click
   if (id === "fName" && e.target.value.trim()) n.name = e.target.value.trim();
   if (id === "fType") n.type = e.target.value;
@@ -445,6 +603,8 @@ panelEl.addEventListener("click", e => {
   if (b.dataset.status) { nodes[selected].status = b.dataset.status; save(); draw(); }
   if (b.dataset.go) { select(b.dataset.go); }
   if (b.dataset.unlink) { const n = nodes[selected]; n.links = n.links.filter(id => id !== b.dataset.unlink); save(); fit(); }
+  if (b.dataset.unarea) { delete nodes[b.dataset.unarea].area; save(); fit(); }
+  if (b.id === "areaToggle") { nodes[selected].closed = !nodes[selected].closed; save(); fit(); }
   if (b.id === "fImgDel") { delete nodes[selected].img; save(); draw(); }
   if (b.id === "pImgDel") { delete profile.img; save(); draw(); }
   if (b.id === "back") { select(null); }
@@ -454,8 +614,9 @@ panelEl.addEventListener("click", e => {
   if (b.id === "syncOff") { sync = {}; syncMsg = ""; try { localStorage.removeItem(KEY + "-sync"); } catch {} panel(); }
   if (["del", "clear", "restore"].includes(b.id)) {
     if (b.dataset.armed) { // two-click confirm (confirm() is unavailable in the viewer)
+      if (isArea(nodes[selected]) && b.id === "del") for (const x of Object.values(nodes)) if (x.area === selected) { if (nodes[selected].area) x.area = nodes[selected].area; else delete x.area; } // its dreams and sub-areas move up a level
       if (b.id === "clear") nodes = {}; else if (b.id === "restore") nodes = sample(); else for (const d of [nodes[selected], ...desc(selected)]) delete nodes[d.id];
-      for (const x of Object.values(nodes)) if (x.links) x.links = x.links.filter(id => nodes[id]); // drop links to deleted nodes
+      for (const x of Object.values(nodes)) { if (x.links) x.links = x.links.filter(id => nodes[id]); if (x.area && !nodes[x.area]) delete x.area; } // drop links to deleted nodes
       selected = null; save(); fit();
     } else { b.dataset.armed = 1; b.textContent = { del: `Delete with ${desc(selected).length} sub-nodes?`, clear: "Really clear everything?", restore: "Replace your tree with the examples?" }[b.id]; }
   }
@@ -465,33 +626,92 @@ panelEl.addEventListener("click", e => {
 const map = document.getElementById("map"); let drag = null, pinch = null; const touches = new Map();
 const pinchState = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 map.addEventListener("pointerdown", e => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (touches.size === 2) { if (drag?.n) { drag.n.dx = drag.ox; drag.n.dy = drag.oy; } drag = null; pinch = pinchState(); try { map.setPointerCapture(e.pointerId); } catch {} return; }
+  if (touches.size === 2) { clearTimeout(drag?.timer); if (drag?.connect) endLink(); if (drag?.n) { drag.n.dx = drag.ox; drag.n.dy = drag.oy; for (const s of drag.stay) { s.c.dx = s.ox; s.c.dy = s.oy; } } drag = null; pinch = pinchState(); try { map.setPointerCapture(e.pointerId); } catch {} return; }
   if (touches.size > 2) return;
   const n = nodes[e.target.closest(".node")?.dataset.id];
-  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, moved: false }; try { map.setPointerCapture(e.pointerId); } catch {} });
+  // "One node" mode: pull the node's children back by the same amount, so only the node itself moves
+  const stay = n && moveOne ? (isArea(n) ? inside(n) : kids(n.id).filter(c => !branchTop(c))).map(c => ({ c, ox: c.dx || 0, oy: c.dy || 0 })) : [];
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, stay, moved: false }; try { map.setPointerCapture(e.pointerId); } catch {}
+  // hold still on a node for half a second: a line comes out of it to drag onto something else
+  if (n) { const d = drag; d.timer = setTimeout(() => { if (drag !== d || d.moved) return; d.connect = true; map.classList.add("linking");
+    const p = layout()[n.id]; world.insertAdjacentHTML("beforeend", `<line id="tmpLink" class="edge tmp" x1="${p.x}" y1="${p.y}" x2="${p.x}" y2="${p.y}"/>`);
+    try { navigator.vibrate?.(15); } catch {} }, 450); } });
 map.addEventListener("pointermove", e => { if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && touches.size === 2) { const c = pinchState(); view.x += c.x - pinch.x; view.y += c.y - pinch.y; zoom(c.d / pinch.d, c.x, c.y); pinch = c; return; }
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (drag.connect) { const l = document.getElementById("tmpLink"); l?.setAttribute("x2", (e.clientX - view.x) / view.k); l?.setAttribute("y2", (e.clientY - view.y) / view.k);
+    const g = document.elementFromPoint(e.clientX, e.clientY)?.closest(".node, .hub"); for (const t of world.querySelectorAll(".target")) if (t !== g) t.classList.remove("target"); g?.classList.add("target"); return; }
   if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-  drag.moved = true; map.classList.add("drag");
-  if (drag.n) { drag.n.dx = drag.ox + dx / view.k; drag.n.dy = drag.oy + dy / view.k; drawMap(); }
+  drag.moved = true; clearTimeout(drag.timer); map.classList.add("drag");
+  if (drag.n) { const mx = dx / view.k, my = dy / view.k; drag.n.dx = drag.ox + mx; drag.n.dy = drag.oy + my;
+    for (const s of drag.stay) { s.c.dx = s.ox - mx; s.c.dy = s.oy - my; } drawMap(); }
   else { view.x = drag.vx + dx; view.y = drag.vy + dy; world.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); } });
 const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
-map.addEventListener("pointercancel", e => { lift(e); drag = null; map.classList.remove("drag"); });
-map.addEventListener("pointerup", e => { lift(e); const d = drag; drag = null; map.classList.remove("drag");
+const endLink = () => { document.getElementById("tmpLink")?.remove(); map.classList.remove("linking"); for (const t of world.querySelectorAll(".target")) t.classList.remove("target"); };
+map.addEventListener("pointercancel", e => { lift(e); clearTimeout(drag?.timer); if (drag?.connect) endLink(); drag = null; map.classList.remove("drag"); });
+map.addEventListener("pointerup", e => { lift(e); const d = drag; drag = null; map.classList.remove("drag"); clearTimeout(d?.timer);
+  if (d?.connect) { endLink(); const g = document.elementFromPoint(e.clientX, e.clientY)?.closest(".node, .hub"); return connect(d.n, g?.dataset.id); }
+  const c = !d?.moved && document.elementFromPoint(e.clientX, e.clientY)?.closest(".cut");
+  if (c) { const [nid, qid] = c.dataset.cut.split("|"); nodes[nid].links = nodes[nid].links.filter(x => x !== qid); save(); draw(); return toast("Connection cut."); }
   if (d?.moved && d.n) save();
   if (d && !d.moved) { const g = document.elementFromPoint(e.clientX, e.clientY)?.closest(".node, .hub"); g ? select(g.dataset.id) : select(null, true); } });
 map.addEventListener("keydown", e => { const g = e.target.closest?.(".node, .hub"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(g.dataset.id); } });
 function zoom(f, cx = innerWidth / 2, cy = innerHeight / 2) { const k = Math.min(4, Math.max(.15, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; drawMap(); }
 map.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
-zin.onclick = () => zoom(1.25); zout.onclick = () => zoom(.8); zfit.onclick = fit;
+zfit.onclick = fit;
+let moveOne = false; try { moveOne = localStorage.getItem(KEY + "-move") === "one"; } catch {}
+const showMove = () => { zmove.textContent = moveOne ? "Move: One node" : "Move: Branch"; zmove.setAttribute("aria-pressed", moveOne); };
+zmove.onclick = () => { moveOne = !moveOne; showMove(); try { localStorage.setItem(KEY + "-move", moveOne ? "one" : "branch"); } catch {} };
+showMove();
 zreset.onclick = () => { for (const n of Object.values(nodes)) { delete n.dx; delete n.dy; } save(); fit(); };
 // Opening a node shows its details (and reopens a hidden panel); a different node leaves edit mode
 // Opening a node shows its details, lights its path and moves the screen to it; tapping empty space just clears it
 function select(id, stay) {
-  if (id !== selected) editing = false; selected = id;
+  if (id !== selected) editing = false;
+  const n = nodes[id], inScope = n && scope && (isArea(n) ? chain(n) : chain(areaOf(n))).includes(nodes[scope]);
+  const want = id === "you" ? null : isArea(n) ? id : n && !inScope ? chain(areaOf(n)).pop()?.id ?? null : scope;
+  const moved = !whole && want !== scope; if (!whole) scope = want; selected = id;
   if (id) setSheet(true, false);
-  panel(); id && !stay ? focus(id) : drawMap();
+  crumb(); panel();
+  if (moved || (isArea(n) && !whole)) fit(); else if (id && !stay) focus(id); else drawMap();
+}
+// Back: up one area, or out to the main map
+function goUp() { const up = areaOf(nodes[scope]); if (up) return select(up.id); scope = null; selected = null; editing = false; crumb(); fit(); }
+function crumb() {
+  const el = document.getElementById("crumb"), C = whole ? null : nodes[scope]; el.hidden = !C;
+  if (C) document.getElementById("where").textContent = chain(C).reverse().map(a => (a.icon ? a.icon + " " : "") + a.name).join(" › ");
+}
+document.getElementById("up").onclick = goUp;
+const zview = document.getElementById("zview");
+const showView = () => { zview.textContent = whole ? "🌌 Areas" : "🌳 Whole tree"; zview.setAttribute("aria-pressed", whole); };
+zview.onclick = () => { whole = !whole; try { localStorage.setItem(KEY + "-view", whole ? "whole" : "areas"); } catch {} if (!whole) scope = null; showView(); crumb(); fit(); };
+showView();
+// Drag-to-connect: drop a node on another node (that one now needs it), on a gate (it moves into that area), or on You (it leaves its area)
+function connect(src, id) {
+  const t = nodes[id];
+  if (id === "you") { if (src.area) { delete src.area; save(); draw(); toast(`"${src.name}" now connects straight to You.`); } return; }
+  if (!t || t === src) return toast("Drop it on another node or a gate.");
+  if (isArea(t)) {
+    if (isArea(src) && chain(t).includes(src)) return toast("A gate can't go inside itself.");
+    const moveHere = () => { src.area = t.id; src.links = (src.links || []).filter(x => x !== t.id); save(); draw(); toast(`"${src.name}" is now in ${areaPath(t)}.`); };
+    if (isArea(src) || !areaOf(src)) return moveHere();
+    if (areaOf(src) === t || gatesOf(src).includes(t)) return toast(`"${src.name}" already grows from ${t.name}.`);
+    // already in an area: move it, or keep it and also connect this gate (a dream can grow from two gates)
+    return toast(`"${src.name}" is in ${areaPath(areaOf(src))}.`, [["Move here", moveHere],
+      ["Also connect", () => { src.links = [...(src.links || []), t.id]; save(); draw(); toast(`"${src.name}" also grows from ${t.name}.`); }]]);
+  }
+  if (isArea(src)) return toast("Drag a gate onto another gate, or drag a skill onto a gate.");
+  if (needs(t).includes(src)) return toast(`"${t.name}" already needs "${src.name}".`);
+  if (before(src.id).has(t.id)) return toast("That would make a loop.");
+  t.links = [...(t.links || []), src.id]; save(); draw(); toast(`"${t.name}" now needs "${src.name}".`);
+}
+let toastTimer;
+function toast(msg, choices) {
+  const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer);
+  if (choices) { const row = document.createElement("div"); row.className = "row";
+    for (const [lab, fn] of choices) { const b = document.createElement("button"); b.textContent = lab; b.onclick = () => { el.hidden = true; fn(); }; row.append(b); }
+    row.lastChild.className = "primary"; el.append(row); }
+  toastTimer = setTimeout(() => el.hidden = true, choices ? 8000 : 2600);
 }
 const sheet = document.getElementById("sheet"), toggle = document.getElementById("toggle");
 function setSheet(open, refit = true) {

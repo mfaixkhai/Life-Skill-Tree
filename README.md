@@ -35,3 +35,13 @@ When `apps-script/Code.gs` changes (it did in 0.5.0, so pictures fit):
 3. **Deploy → Manage deployments** → pencil icon (Edit) → **Version: New version** → **Deploy**.
 
 The web app URL stays the same, so the app keeps working. Your key (`TREE_KEY`) stays as it is.
+
+## Using the map
+
+- **Areas**: the main map shows You and your life areas. Tap an area to go inside; **← Back** to come out. **🌳 Whole tree** shows everything.
+- **Connect**: hold a node for half a second, then drag it
+  - onto another node: that node now needs it;
+  - onto a gate (area): it moves into that area, or also connects to it if it's already in another one;
+  - onto You: it leaves its area.
+- **Cut**: tap a node, then tap ✂ on one of its lines.
+- **🔗2** on a node: it has 2 connections to other gates or areas. Tap the node to see them.

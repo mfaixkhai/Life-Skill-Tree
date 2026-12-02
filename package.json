@@ -1,7 +1,7 @@
 {
   "description": "Plan your skill growth route toward goals and dreams",
   "name": "life-skill-tree",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": { "test": "node --test tests/*.test.mjs" },

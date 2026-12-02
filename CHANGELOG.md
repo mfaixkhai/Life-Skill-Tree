@@ -2,6 +2,23 @@
 
 Every change to the app is listed here, newest first. Each entry says what changed for the user (features, UI) and for the code (functions, data).
 
+## 0.6.0 — 2026-12-02
+
+### Added
+- Life areas: areas sit around You and your skills grow from them. An area can hold sub-areas (drawn as torii gates).
+- Areas view (default): the main map shows You and your areas; tap an area to go inside it, ← Back to come out. 🌳 Whole tree shows everything at once.
+- Hold a node for half a second and drag it: onto another node (that one now needs it), onto a gate (it moves into that area, or also connects if it's already in one), or onto You (it leaves its area).
+- Tap a node to see its links to other gates; ✂ on a line cuts it. Links to other gates are a 🔗 badge until you tap the node.
+- A dream or skill can grow from more than one gate.
+- Tapping a node zooms to fit its whole glowing path.
+- Move: Branch / One node switch for dragging.
+- Profile shows your tree level by level (area › dream › skill › sub-skill).
+- New shapes: area circle, sub-area torii gate, dream star, skill hexagon, knowledge open book.
+
+### Removed
+- The + and − zoom buttons (pinch, scroll and Fit remain).
+- Next steps on Home, and the dropdowns for linking and areas (dragging replaces them).
+
 ## 0.5.0 — 2026-12-02
 
 ### Changed
