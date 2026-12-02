@@ -1,23 +1,27 @@
 // Checks the skill tree app: add a sub-skill, rings grow, drag moves a branch, reset layout.
-import { test } from 'node:test';
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
+let b; // one browser, always closed, so a failing test can't hang the run
+before(async () => { b = await chromium.launch(); });
+after(() => b?.close());
+
 const PAGE = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html')).href;
 
 test('skill tree app', async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(PAGE); await p.waitForSelector('.node');
   const count = () => p.locator('.node').count();
-  const before = await count();
+  const start = await count();
 
   const goal = await p.locator('.node.goal .shape').first().boundingBox();
   await p.mouse.click(goal.x + goal.width / 2, goal.y + goal.height / 2);
   await p.fill('#childName', 'Music theory'); await p.click('#newChild button');
-  assert.equal(await count(), before + 1, 'sub-skill added');
+  assert.equal(await count(), start + 1, 'sub-skill added');
 
   const ring = () => p.evaluate(() => { const pos = layout(), g = kids(null)[0]; return Math.hypot(pos[g.id].x, pos[g.id].y); });
   const r0 = await ring();
@@ -32,11 +36,11 @@ test('skill tree app', async () => {
 
   await p.click('#zreset'); const k2 = await kid();
   assert.ok(Math.abs(k2.x - k0.x) < 1 && Math.abs(k2.y - k0.y) < 1, 'reset layout restores positions');
-  assert.deepEqual(errs, []); await b.close();
+  assert.deepEqual(errs, []);
 });
 
 test('prerequisite rules and next steps', async () => {
-  const b = await chromium.launch(); const p = await b.newPage();
+  const p = await b.newPage();
   await p.goto(PAGE); await p.waitForSelector('.node');
   const r = await p.evaluate(() => {
     const add = (name, parent, status) => { const id = uid(); nodes[id] = { id, name, type: 'skill', parent, status }; return id; };
@@ -55,12 +59,11 @@ test('prerequisite rules and next steps', async () => {
     return out;
   });
   assert.deepEqual(r, { childBeforeGoal: true, goalCanStart: true, nextAfterStart: ['Skill'], masterBlocked: true, masterOk: true, lockBlocked: true });
-  await b.close();
 });
 
 test('sync: new device loads the Sheet tree, edits are saved back', async () => {
   const SCRIPT = 'https://script.google.com/macros/s/TEST/exec';
-  const b = await chromium.launch(); const p = await b.newPage(); const posts = [];
+  const p = await b.newPage(); const posts = [];
   const remote = { a: { id: 'a', name: 'From my phone', type: 'goal', parent: null, status: 'learning' } };
   await p.route(SCRIPT + '**', route => {
     const req = route.request(), headers = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
@@ -78,5 +81,4 @@ test('sync: new device loads the Sheet tree, edits are saved back', async () => 
   assert.equal(posts.length, 1, 'one save sent after the edit');
   assert.equal(posts[0].key, 'secret');
   assert.ok(Object.values(posts[0].tree).some(n => n.name === 'Learn to swim'));
-  await b.close();
 });
