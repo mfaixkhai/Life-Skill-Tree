@@ -41,26 +41,63 @@ test('skill tree app', async () => {
   assert.deepEqual(errs, []);
 });
 
-test('prerequisite rules and next steps', async () => {
+test('inside-out rules, links, highlight path', async () => {
   const p = await b.newPage();
   await p.goto(PAGE); await p.waitForSelector('.node');
   const r = await p.evaluate(() => {
-    const add = (name, parent, status) => { const id = uid(); nodes[id] = { id, name, type: 'skill', parent, status }; return id; };
-    nodes = {}; const g = add('Goal', null, 'locked'), s = add('Skill', g, 'locked'), k = add('Fact', s, 'locked');
-    const out = {
-      childBeforeGoal: blocked(nodes[s], 'learning') !== '',
-      goalCanStart: blocked(nodes[g], 'learning') === '',
-    };
-    nodes[g].status = 'learning';
-    out.nextAfterStart = nextSteps().map(n => n.name);
-    nodes[s].status = 'learning';
-    out.masterBlocked = blocked(nodes[s], 'mastered') !== '';
+    const add = (name, parent, status = 'locked') => { const id = uid(); nodes[id] = { id, name, type: parent ? 'skill' : 'goal', parent, status }; return id; };
+    nodes = {}; const g = add('Ironman', null), s = add('Swim 1km', g), k = add('Freestyle', s), g2 = add('Triathlon club', null);
+    const o = {};
+    o.firstStep = nextSteps().map(n => n.name).sort();                       // only nodes needing nothing can start
+    o.swimBlocked = blocked(nodes[s], 'learning') !== '';
+    o.layoutInsideOut = (() => { const pos = layout(), d = id => Math.hypot(pos[id].x, pos[id].y); return d(k) < d(s) && d(s) < d(g); })();
     nodes[k].status = 'learning'; nodes[k].status = 'mastered';
-    out.masterOk = blocked(nodes[s], 'mastered') === '';
-    out.lockBlocked = blocked(nodes[s], 'locked') !== '';
-    return out;
+    o.swimNow = blocked(nodes[s], 'learning') === '';
+    nodes[s].status = 'learning';
+    o.cantUnmaster = blocked(nodes[k], 'learning') !== '';                     // something after it is started
+    o.linkOptions = linkable(nodes[g2]).map(n => n.name).sort();
+    nodes[g2].links = [g];
+    o.noLoop = !linkable(nodes[g]).some(n => n.id === g2);                     // Ironman can't need the club that needs Ironman
+    o.clubWaits = blocked(nodes[g2], 'learning') !== '';
+    o.before = [...before(g2)].map(id => nodes[id].name).sort();
+    selected = g; drawMap();
+    o.lit = [...document.querySelectorAll('.node.path')].map(e => nodes[e.dataset.id].name).sort();
+    o.dimmed = document.querySelectorAll('.node.dim').length;
+    return o;
   });
-  assert.deepEqual(r, { childBeforeGoal: true, goalCanStart: true, nextAfterStart: ['Skill'], masterBlocked: true, masterOk: true, lockBlocked: true });
+  assert.deepEqual(r, {
+    firstStep: ['Freestyle', 'Triathlon club'], swimBlocked: true, layoutInsideOut: true, swimNow: true, cantUnmaster: true,
+    linkOptions: ['Freestyle', 'Ironman', 'Swim 1km'], noLoop: true, clubWaits: true,
+    before: ['Freestyle', 'Ironman', 'Swim 1km'], lit: ['Freestyle', 'Ironman', 'Swim 1km'], dimmed: 1,
+  });
+  await p.close();
+});
+
+test('tap a node: focus moves to it; tap You: profile with starting skills', async () => {
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const id = await p.evaluate(() => Object.values(nodes).find(n => n.name === 'Busk in Tokyo').id);
+  await p.evaluate(id => select(id), id);
+  const c = await p.locator(`.node[data-id="${id}"] .shape`).boundingBox(), a = await p.evaluate(() => area());
+  assert.ok(Math.abs(c.x + c.width / 2 - a.w / 2) < 30 && Math.abs(c.y + c.height / 2 - (a.top + a.h / 2)) < 30, 'node is centred in the free area');
+  await p.click('#zfit'); // the focus moved the view out to the edge
+  const hub = await p.locator('.hub .hub-bg').boundingBox();
+  await p.mouse.click(hub.x + hub.width / 2, hub.y + hub.height / 2);
+  assert.match(await p.locator('#panel').innerText(), /STARTING SKILLS/i);
+  assert.ok(await p.locator('.node.path').count() > 0, 'starting skills glow');
+  await p.close();
+});
+
+test('long names wrap; icon shows on the node', async () => {
+  const p = await b.newPage();
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const r = await p.evaluate(() => {
+    const n = Object.values(nodes).find(n => n.name === 'Playing with a metronome'); n.icon = '🎵'; drawMap();
+    const g = document.querySelector(`.node[data-id="${n.id}"]`);
+    return { lines: g.querySelectorAll('tspan').length, emoji: g.querySelector('.emoji')?.textContent };
+  });
+  assert.deepEqual(r, { lines: 2, emoji: '🎵' });
+  await p.close();
 });
 
 test('sync: new device loads the Sheet tree, edits are saved back', async () => {
