@@ -122,7 +122,7 @@ test('phone: no zoom on typing, small panel, swipe to hide/show, no pulse on uns
   await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y + 150, { steps: 6 }); await p.mouse.up();
   assert.equal(await p.locator('#panel').isVisible(), false, 'drag down most of the way hides');
   const t2 = await p.locator('#toggle').boundingBox();
-  await p.mouse.move(x, t2.y + 10); await p.mouse.down(); await p.mouse.move(x, t2.y - 60, { steps: 4 }); await p.mouse.up();
+  await p.mouse.move(x, t2.y + 10); await p.mouse.down(); await p.mouse.move(x, t2.y - 30, { steps: 4 }); await p.mouse.up(); // a short pull is enough
   assert.equal(await p.locator('#panel').isVisible(), true, 'swipe up shows');
   const t3 = await p.locator('#toggle').boundingBox();
   await p.mouse.move(x, t3.y + 10); await p.mouse.down(); await p.mouse.move(x, t3.y - 250, { steps: 6 }); await p.mouse.up();

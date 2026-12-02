@@ -373,9 +373,9 @@ function setSheet(open) {
 const phone = () => innerWidth <= 720;
 const sizeSheet = h => { sheet.style.height = h ? h + "px" : ""; sheet.style.maxHeight = h ? "none" : ""; };
 let swipe = null;
-toggle.addEventListener("pointerdown", e => { swipe = { y: e.clientY, h: sheet.offsetHeight, moved: false }; try { toggle.setPointerCapture(e.pointerId); } catch {} });
+toggle.addEventListener("pointerdown", e => { swipe = { y: e.clientY, h: sheet.offsetHeight, moved: false, dy: 0, wasHidden: sheet.classList.contains("collapsed") }; try { toggle.setPointerCapture(e.pointerId); } catch {} });
 toggle.addEventListener("pointermove", e => {
-  if (!swipe) return; const dy = e.clientY - swipe.y;
+  if (!swipe) return; const dy = swipe.dy = e.clientY - swipe.y;
   if (!swipe.moved && Math.abs(dy) < 8) return;
   swipe.moved = true;
   if (!phone()) { if (Math.abs(dy) > 25) setSheet(dy < 0); return; }
@@ -384,7 +384,8 @@ toggle.addEventListener("pointermove", e => {
 toggle.addEventListener("pointerup", () => {
   if (swipe?.moved && phone()) {
     const h = sheet.offsetHeight;
-    if (h < 110) { sizeSheet(savedH()); setSheet(false); } // nearly closed: hide, keep the last good size
+    if (h < 110 && swipe.wasHidden && swipe.dy < 0) { sizeSheet(savedH()); setSheet(true); } // short pull up from hidden: open at the usual size
+    else if (h < 110) { sizeSheet(savedH()); setSheet(false); } // nearly closed: hide, keep the last good size
     else { try { localStorage.setItem(KEY + "-panel-h", h); } catch {} setSheet(true); }
   }
   setTimeout(() => swipe = null);
