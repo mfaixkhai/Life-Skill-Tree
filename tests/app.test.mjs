@@ -9,7 +9,13 @@ let b; // one browser, always closed, so a failing test can't hang the run
 before(async () => { b = await chromium.launch(); });
 after(() => b?.close());
 // the whole-tree view shows every node; tests of the Areas view start from page(opts, false)
-const page = async (opts, whole = true) => { const p = await b.newPage(opts); if (whole) await p.addInitScript(() => { try { localStorage.setItem('life-skill-tree-v1-view', 'whole'); } catch {} }); return p; };
+const page = async (opts, whole = true) => {
+  const p = await b.newPage(opts); if (!whole) return p;
+  // switch to the whole tree after load (writing storage in an init script can wipe other saved keys on reload)
+  const goto = p.goto.bind(p);
+  p.goto = async (...args) => { const r = await goto(...args); await p.evaluate(() => { if (!whole) { whole = true; localStorage.setItem('life-skill-tree-v1-view', 'whole'); showView(); crumb(); fit(); } }); return r; };
+  return p;
+};
 
 const PAGE = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html')).href;
 
@@ -170,7 +176,7 @@ test('phone: no zoom on typing, small panel, swipe to hide/show, no pulse on uns
   const big = await sheetH();
   assert.ok(big > 844 * 0.25 + 100, 'drag up makes the panel taller than the default');
   await p.reload(); await p.waitForSelector('.node');
-  assert.ok(Math.abs(await sheetH() - big) < 2, 'chosen height is remembered');
+  { const again = await sheetH(), saved = await p.evaluate(() => localStorage.getItem('life-skill-tree-v1-panel-h')); assert.ok(Math.abs(again - big) < 2, `chosen height is remembered: dragged ${big}, saved ${saved}, after reload ${again}`); }
   await p.close();
 });
 
