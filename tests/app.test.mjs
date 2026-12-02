@@ -12,7 +12,7 @@ after(() => b?.close());
 const PAGE = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html')).href;
 
 test('skill tree app', async () => {
-  const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' }) // no zoom animation, so clicks land where the node is;
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(PAGE); await p.waitForSelector('.node');
   const count = () => p.locator('.node').count();
