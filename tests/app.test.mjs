@@ -34,3 +34,49 @@ test('skill tree app', async () => {
   assert.ok(Math.abs(k2.x - k0.x) < 1 && Math.abs(k2.y - k0.y) < 1, 'reset layout restores positions');
   assert.deepEqual(errs, []); await b.close();
 });
+
+test('prerequisite rules and next steps', async () => {
+  const b = await chromium.launch(); const p = await b.newPage();
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const r = await p.evaluate(() => {
+    const add = (name, parent, status) => { const id = uid(); nodes[id] = { id, name, type: 'skill', parent, status }; return id; };
+    nodes = {}; const g = add('Goal', null, 'locked'), s = add('Skill', g, 'locked'), k = add('Fact', s, 'locked');
+    const out = {
+      childBeforeGoal: blocked(nodes[s], 'learning') !== '',
+      goalCanStart: blocked(nodes[g], 'learning') === '',
+    };
+    nodes[g].status = 'learning';
+    out.nextAfterStart = nextSteps().map(n => n.name);
+    nodes[s].status = 'learning';
+    out.masterBlocked = blocked(nodes[s], 'mastered') !== '';
+    nodes[k].status = 'learning'; nodes[k].status = 'mastered';
+    out.masterOk = blocked(nodes[s], 'mastered') === '';
+    out.lockBlocked = blocked(nodes[s], 'locked') !== '';
+    return out;
+  });
+  assert.deepEqual(r, { childBeforeGoal: true, goalCanStart: true, nextAfterStart: ['Skill'], masterBlocked: true, masterOk: true, lockBlocked: true });
+  await b.close();
+});
+
+test('sync: new device loads the Sheet tree, edits are saved back', async () => {
+  const SCRIPT = 'https://script.google.com/macros/s/TEST/exec';
+  const b = await chromium.launch(); const p = await b.newPage(); const posts = [];
+  const remote = { a: { id: 'a', name: 'From my phone', type: 'goal', parent: null, status: 'learning' } };
+  await p.route(SCRIPT + '**', route => {
+    const req = route.request(), headers = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
+    if (req.method() === 'POST') { posts.push(JSON.parse(req.postData())); return route.fulfill({ headers, body: '{"ok":true}' }); }
+    const ok = new URL(req.url()).searchParams.get('key') === 'secret';
+    route.fulfill({ headers, body: JSON.stringify(ok ? { ok: true, savedAt: 1, tree: remote } : { ok: false, error: 'Wrong sync key' }) });
+  });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  await p.fill('#syncUrl', SCRIPT); await p.fill('#syncKey', 'secret'); await p.click('#syncForm button');
+  await p.waitForFunction(() => Object.values(nodes).some(n => n.name === 'From my phone'));
+  assert.equal(await p.locator('.node').count(), 1, 'Sheet tree replaced the example tree');
+
+  await p.fill('#goalName', 'Learn to swim'); await p.click('#newGoal button');
+  await p.waitForTimeout(2000);
+  assert.equal(posts.length, 1, 'one save sent after the edit');
+  assert.equal(posts[0].key, 'secret');
+  assert.ok(Object.values(posts[0].tree).some(n => n.name === 'Learn to swim'));
+  await b.close();
+});

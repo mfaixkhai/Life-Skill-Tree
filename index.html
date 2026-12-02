@@ -28,6 +28,10 @@ body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); ove
 .node.goal text { fill: var(--fg); font: 15px var(--display); }
 .node.mastered text { fill: var(--master); }
 .node:focus-visible .shape { stroke: var(--fg); }
+.node.next .ring { stroke: var(--learn); stroke-width: 2; fill: none; opacity: .8; }
+@media (prefers-reduced-motion: no-preference) { .node.next .ring { animation: pulse 1.8s ease-in-out infinite; } }
+@keyframes pulse { 50% { opacity: .15; } }
+.seg button:disabled { opacity: .35; cursor: not-allowed; }
 .hub circle { fill: var(--sky-2); stroke: var(--goal); stroke-width: 3; }
 .hub text { fill: var(--fg); font: 18px var(--display); text-anchor: middle; }
 
@@ -41,7 +45,7 @@ aside { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; overflow-y: 
   border-left: 1px solid var(--line); padding: calc(env(safe-area-inset-top,0px) + 18px) max(18px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) 18px;
   display: flex; flex-direction: column; gap: 16px; backdrop-filter: blur(6px); }
 @media (max-width: 720px) {
-  aside { top: auto; left: 0; width: auto; max-height: 48%; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
+  aside { top: auto; left: 0; width: auto; max-height: 48%; box-sizing: border-box; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
     padding-left: max(16px, env(safe-area-inset-left,0px)); padding-right: max(16px, env(safe-area-inset-right,0px)); }
   .zoom { bottom: calc(48% + 12px); }
 }
@@ -95,19 +99,61 @@ let uid = () => Math.random().toString(36).slice(2, 9);
 function sample() {
   const n = {}; const add = (name, type, parent, status = "locked", notes = "") => { const id = uid(); n[id] = { id, name, type, parent, status, notes }; return id; };
   const g1 = add("Play guitar at an open mic", "goal", null, "learning", "Example goal");
-  const s1 = add("Chords", "skill", g1, "mastered"); add("Open chords", "knowledge", s1, "mastered"); add("Barre chords", "knowledge", s1, "learning");
+  const s1 = add("Chords", "skill", g1, "learning"); add("Open chords", "knowledge", s1, "mastered"); add("Barre chords", "knowledge", s1, "learning");
   const s2 = add("Rhythm", "skill", g1, "learning"); add("Strumming patterns", "knowledge", s2, "mastered"); add("Playing with a metronome", "knowledge", s2);
   add("Stage confidence", "skill", g1);
   const g2 = add("Run a marathon", "goal", null, "learning");
   const r1 = add("Base endurance", "skill", g2, "learning"); add("Zone 2 training", "knowledge", r1, "learning"); add("Weekly mileage plan", "knowledge", r1);
   add("Race-day nutrition", "knowledge", g2); add("Injury prevention", "skill", g2);
-  const g3 = add("Speak Japanese", "goal", null);
+  const g3 = add("Speak Japanese", "goal", null, "learning");
   add("Hiragana & katakana", "knowledge", g3, "mastered"); const j = add("Grammar", "skill", g3); add("Particles", "knowledge", j); add("Listening practice", "skill", g3);
   return n;
 }
 let nodes; try { nodes = JSON.parse(localStorage.getItem(KEY)) || sample(); } catch { nodes = sample(); }
 let selected = null, view = { x: 0, y: 0, k: 1 };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(nodes)); } catch {} };
+let savedAt = 0; try { savedAt = Number(localStorage.getItem(KEY + "-at")) || 0; } catch {}
+const save = () => {
+  savedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(nodes)); localStorage.setItem(KEY + "-at", savedAt); } catch {}
+  if (sync.url) { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1500); }
+};
+
+// Sync through a Google Sheet (apps-script/Code.gs). Newest save wins; the Sheet keeps every older save as history.
+let sync = {}; try { sync = JSON.parse(localStorage.getItem(KEY + "-sync")) || {}; } catch {}
+let syncMsg = "", pushTimer;
+const setSync = m => { syncMsg = m; const el = document.getElementById("syncMsg"); if (el) el.textContent = m; };
+const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+async function push() {
+  setSync("Saving…");
+  try { const r = await (await fetch(sync.url, { method: "POST", body: JSON.stringify({ key: sync.key, savedAt, tree: nodes }) })).json(); // no Content-Type: avoids CORS preflight
+    setSync(r.ok ? "Synced " + clock() : "Sync failed: " + r.error);
+  } catch { setSync("Offline. Saved on this device; it syncs on your next change."); }
+}
+async function pull(preferRemote) {
+  setSync("Checking…");
+  try { const r = await (await fetch(sync.url + "?key=" + encodeURIComponent(sync.key))).json();
+    if (!r.ok) return setSync("Sync failed: " + r.error);
+    if (r.tree && (preferRemote || r.savedAt > savedAt)) {
+      nodes = r.tree; savedAt = r.savedAt; selected = null;
+      try { localStorage.setItem(KEY, JSON.stringify(nodes)); localStorage.setItem(KEY + "-at", savedAt); } catch {}
+      fit(); setSync("Loaded from your Sheet " + clock());
+    } else if (!r.tree || savedAt > r.savedAt) push();
+    else setSync("Synced " + clock());
+  } catch { setSync("Offline. Using the copy on this device."); }
+}
+
+// Prerequisite rules. Returns why a status is not allowed, or "" if it is.
+function blocked(n, s) {
+  const p = nodes[n.parent], k = kids(n.id);
+  if (s !== "locked" && p && p.status === "locked") return `Start "${p.name}" first.`;
+  if (s === "mastered" && k.some(c => c.status !== "mastered")) return "Master everything under this first.";
+  if (s === "locked" && k.some(c => c.status !== "locked")) return "Something under this is already started.";
+  if (s !== "mastered" && p && p.status === "mastered") return `"${p.name}" is mastered, so this stays mastered.`;
+  return "";
+}
+// Next steps: sub-nodes you can start now, and started nodes you can now finish
+const nextSteps = () => Object.values(nodes).filter(n =>
+  (n.status === "locked" && n.parent && !blocked(n, "learning")) || (n.status === "learning" && !blocked(n, "mastered")));
 const kids = id => Object.values(nodes).filter(n => n.parent === id);
 const desc = id => kids(id).flatMap(c => [c, ...desc(c.id)]);
 const progress = id => { const d = desc(id); return [d.filter(n => n.status === "mastered").length, d.length]; };
@@ -139,14 +185,14 @@ function shape(n) {
 function draw() { drawMap(); panel(); }
 function drawMap() {
   const pos = layout(), w = document.getElementById("world");
-  let edges = "", ns = "";
+  let edges = "", ns = ""; const next = new Set(nextSteps().map(n => n.id));
   for (const n of Object.values(nodes)) {
     const p = pos[n.id], q = n.parent ? pos[n.parent] : { x: 0, y: 0 };
     edges += `<line class="edge ${n.status}" x1="${q.x}" y1="${q.y}" x2="${p.x}" y2="${p.y}"/>`;
     // goal labels point away from the hub so they never cover it
     const d = Math.hypot(p.x, p.y) || 1, ux = p.x / d, uy = p.y / d;
     const lab = n.type === "goal" ? `x="${ux * 34}" y="${uy * 40 + 5}" style="text-anchor:${ux > .3 ? "start" : ux < -.3 ? "end" : "middle"}"` : `y="30"`;
-    ns += `<g class="node ${n.type} ${n.status}${n.id === selected ? " sel" : ""}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${n.status}" transform="translate(${p.x},${p.y})">
+    ns += `<g class="node ${n.type} ${n.status}${n.id === selected ? " sel" : ""}${next.has(n.id) ? " next" : ""}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${n.status}" transform="translate(${p.x},${p.y})">
       <circle class="ring" r="${n.type === "goal" ? 36 : 22}" fill="none"/>${shape(n)}<text ${lab}>${esc(n.name)}</text></g>`;
   }
   w.innerHTML = edges + `<g class="hub"><circle r="70"/><text y="6">You</text></g>` + ns;
@@ -168,8 +214,15 @@ function panel() {
     el.innerHTML = `<section><div class="eyebrow">New goal or dream</div>
       <form id="newGoal" class="row"><input id="goalName" placeholder="e.g. Become a pilot" aria-label="Goal name" required><button class="primary">Add</button></form>
       <p class="hint">Then click a node to add the skills and knowledge it needs.</p></section><hr>
+      ${(ns => ns.length ? `<section><div class="eyebrow">Next steps</div><ul class="goals">${ns.slice(0, 6).map(n =>
+        `<li><button data-go="${n.id}"><span>${esc(n.name)}</span><span class="meta">${n.status === "locked" ? "Ready to start" : "Ready to master"} · ${esc(nodes[n.parent]?.name || "Goal")}</span></button></li>`).join("")}</ul></section><hr>` : "")(nextSteps())}
       <section><div class="eyebrow">Your goals</div><ul class="goals">${goals.map(g => { const [m, t] = progress(g.id);
         return `<li><button data-go="${g.id}"><span>${esc(g.name)}</span><span class="bar"><span style="width:${t ? m / t * 100 : 0}%"></span></span><span class="meta">${m} / ${t} mastered</span></button></li>`; }).join("") || `<li class="hint">No goals yet.</li>`}</ul></section>
+      <hr><section><div class="eyebrow">Sync across devices</div>${sync.url
+        ? `<p class="hint" id="syncMsg" role="status">${esc(syncMsg)}</p><div class="row"><button id="syncNow">Sync now</button><button id="syncOff">Disconnect</button></div>`
+        : `<form id="syncForm" class="row"><input id="syncUrl" type="url" placeholder="Apps Script web app URL" aria-label="Apps Script web app URL" required>
+           <input id="syncKey" type="password" placeholder="Sync key" aria-label="Sync key" required><button class="primary">Connect</button></form>
+           <p class="hint">Set up a Google Sheet once (see README). Works on the GitHub Pages link, not inside the Claude preview.</p>`}</section>
       <hr><div class="row"><button id="restore">Restore example tree</button><button id="clear" class="danger">Clear all</button></div>`;
     return;
   }
@@ -179,7 +232,9 @@ function panel() {
       <h2>${esc(n.name)}</h2>${t ? `<div class="bar"><span style="width:${m / t * 100}%"></span></div><span class="meta">${m} / ${t} sub-nodes mastered</span>` : ""}</section>
     <section><label>Name<input id="fName" value="${esc(n.name)}"></label>
       <label>Type<select id="fType">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${k === n.type ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-      <div class="seg" role="group" aria-label="Status">${STATUS.map(s => `<button class="${s}" data-status="${s}" aria-pressed="${s === n.status}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div>
+      <div class="seg" role="group" aria-label="Status">${STATUS.map(s => { const why = s === n.status ? "" : blocked(n, s);
+        return `<button class="${s}" data-status="${s}" aria-pressed="${s === n.status}"${why ? ` disabled title="${esc(why)}"` : ""}>${s[0].toUpperCase() + s.slice(1)}</button>`; }).join("")}</div>
+      ${STATUS.map(s => s === n.status ? "" : blocked(n, s)).filter(Boolean).map(w => `<p class="hint">🔒 ${esc(w)}</p>`).join("")}
       <label>Notes / resources<textarea id="fNotes" placeholder="Books, courses, milestones…">${esc(n.notes || "")}</textarea></label></section><hr>
     <section><div class="eyebrow">Add what this needs</div>
       <form id="newChild" class="row"><input id="childName" placeholder="Sub-skill or knowledge" aria-label="Sub-node name" required>
@@ -191,6 +246,11 @@ const panelEl = document.getElementById("panel");
 panelEl.addEventListener("submit", e => {
   e.preventDefault();
   if (e.target.id === "newGoal") { const id = uid(); nodes[id] = { id, name: goalName.value.trim(), type: "goal", parent: null, status: "locked", notes: "" }; selected = id; }
+  if (e.target.id === "syncForm") {
+    sync = { url: syncUrl.value.trim(), key: syncKey.value };
+    try { localStorage.setItem(KEY + "-sync", JSON.stringify(sync)); } catch {}
+    panel(); pull(true); return; // a newly connected device takes the Sheet's tree, so it never overwrites it
+  }
   if (e.target.id === "newChild") { const id = uid(); nodes[id] = { id, name: childName.value.trim(), type: childType.value, parent: selected, status: "locked", notes: "" }; }
   save(); fit(); document.getElementById(e.target.id === "newGoal" ? "childName" : "childName")?.focus();
 });
@@ -206,6 +266,8 @@ panelEl.addEventListener("click", e => {
   if (b.dataset.status) { nodes[selected].status = b.dataset.status; save(); draw(); }
   if (b.dataset.go) { selected = b.dataset.go; draw(); }
   if (b.id === "back") { selected = null; draw(); }
+  if (b.id === "syncNow") pull(false);
+  if (b.id === "syncOff") { sync = {}; syncMsg = ""; try { localStorage.removeItem(KEY + "-sync"); } catch {} panel(); }
   if (["del", "clear", "restore"].includes(b.id)) {
     if (b.dataset.armed) { // two-click confirm (confirm() is unavailable in the viewer)
       if (b.id === "clear") nodes = {}; else if (b.id === "restore") nodes = sample(); else for (const d of [nodes[selected], ...desc(selected)]) delete nodes[d.id];
@@ -233,4 +295,5 @@ zin.onclick = () => zoom(1.25); zout.onclick = () => zoom(.8); zfit.onclick = fi
 zreset.onclick = () => { for (const n of Object.values(nodes)) { delete n.dx; delete n.dy; } save(); fit(); };
 addEventListener("resize", fit);
 fit();
+if (sync.url) pull(false);
 </script>
