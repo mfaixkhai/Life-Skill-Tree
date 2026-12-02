@@ -11,7 +11,7 @@
 }
 html, body { height: 100%; }
 body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); overflow: hidden; }
-#map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab;
+#map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
   background: radial-gradient(circle at 50% 50%, var(--sky-2), var(--sky) 70%); }
 #map.drag { cursor: grabbing; }
 .edge { stroke: var(--line); stroke-width: 2; fill: none; }
@@ -82,7 +82,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
   <h1>Life Skill Tree</h1>
   <div class="legend"><span><i></i>Locked</span><span><i style="border-color:var(--learn)"></i>Learning</span><span><i style="border-color:var(--master)"></i>Mastered</span></div>
 </header>
-<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button></div>
 <aside id="panel"></aside>
 
 <script>
@@ -116,12 +116,18 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 // Radial layout: each branch gets an angle slice proportional to its leaf count.
 function layout() {
   const pos = {}; const leaves = id => { const k = kids(id); return k.length ? k.reduce((s, c) => s + leaves(c.id), 0) : 1; };
-  const place = (list, a0, a1, depth) => {
-    const total = list.reduce((s, n) => s + leaves(n.id), 0); let a = a0;
-    for (const n of list) { const span = (a1 - a0) * leaves(n.id) / total, mid = a + span / 2, r = 135 + (depth - 1) * 150; // goals hug the "You" hub (r=70)
-      pos[n.id] = { x: Math.cos(mid) * r, y: Math.sin(mid) * r }; place(kids(n.id), a, a + span, depth + 1); a += span; }
+  // Each ring grows when it gets crowded: circumference must give every node ~90px (goals 120px).
+  const depth = n => n.parent ? depth(nodes[n.parent]) + 1 : 1, count = [];
+  for (const n of Object.values(nodes)) { const d = depth(n); count[d] = (count[d] || 0) + 1; }
+  const R = [70]; for (let d = 1; d < count.length; d++) R[d] = Math.max(d === 1 ? 135 : R[d - 1] + 150, (count[d] || 0) * (d === 1 ? 120 : 90) / (2 * Math.PI));
+  // dx/dy = how far the user dragged a node; children inherit their parent's drag so branches move together
+  const share = n => leaves(n.id) + (n.parent ? 0 : 2); // +2 so a new, empty goal still gets room
+  const place = (list, a0, a1, d, ox, oy) => {
+    const total = list.reduce((s, n) => s + share(n), 0); let a = a0;
+    for (const n of list) { const span = (a1 - a0) * share(n) / total, mid = a + span / 2, nx = ox + (n.dx || 0), ny = oy + (n.dy || 0);
+      pos[n.id] = { x: Math.cos(mid) * R[d] + nx, y: Math.sin(mid) * R[d] + ny }; place(kids(n.id), a, a + span, d + 1, nx, ny); a += span; }
   };
-  place(kids(null), -Math.PI / 2, Math.PI * 1.5, 1); return pos;
+  place(kids(null), -Math.PI / 2, Math.PI * 1.5, 1, 0, 0); return pos;
 }
 
 function shape(n) {
@@ -130,7 +136,8 @@ function shape(n) {
   return `<circle class="shape" r="14"/>`;
 }
 
-function draw() {
+function draw() { drawMap(); panel(); }
+function drawMap() {
   const pos = layout(), w = document.getElementById("world");
   let edges = "", ns = "";
   for (const n of Object.values(nodes)) {
@@ -144,7 +151,6 @@ function draw() {
   }
   w.innerHTML = edges + `<g class="hub"><circle r="70"/><text y="6">You</text></g>` + ns;
   w.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
-  panel();
 }
 
 function fit() {
@@ -164,7 +170,7 @@ function panel() {
       <p class="hint">Then click a node to add the skills and knowledge it needs.</p></section><hr>
       <section><div class="eyebrow">Your goals</div><ul class="goals">${goals.map(g => { const [m, t] = progress(g.id);
         return `<li><button data-go="${g.id}"><span>${esc(g.name)}</span><span class="bar"><span style="width:${t ? m / t * 100 : 0}%"></span></span><span class="meta">${m} / ${t} mastered</span></button></li>`; }).join("") || `<li class="hint">No goals yet.</li>`}</ul></section>
-      <hr><button id="clear" class="danger">Clear all</button>`;
+      <hr><div class="row"><button id="restore">Restore example tree</button><button id="clear" class="danger">Clear all</button></div>`;
     return;
   }
   const path = []; for (let p = nodes[n.parent]; p; p = nodes[p.parent]) path.unshift(p.name);
@@ -200,25 +206,31 @@ panelEl.addEventListener("click", e => {
   if (b.dataset.status) { nodes[selected].status = b.dataset.status; save(); draw(); }
   if (b.dataset.go) { selected = b.dataset.go; draw(); }
   if (b.id === "back") { selected = null; draw(); }
-  if (b.id === "del" || b.id === "clear") {
+  if (["del", "clear", "restore"].includes(b.id)) {
     if (b.dataset.armed) { // two-click confirm (confirm() is unavailable in the viewer)
-      if (b.id === "clear") nodes = {}; else for (const d of [nodes[selected], ...desc(selected)]) delete nodes[d.id];
+      if (b.id === "clear") nodes = {}; else if (b.id === "restore") nodes = sample(); else for (const d of [nodes[selected], ...desc(selected)]) delete nodes[d.id];
       selected = null; save(); fit();
-    } else { b.dataset.armed = 1; b.textContent = b.id === "del" ? `Delete with ${desc(selected).length} sub-nodes?` : "Really clear everything?"; }
+    } else { b.dataset.armed = 1; b.textContent = { del: `Delete with ${desc(selected).length} sub-nodes?`, clear: "Really clear everything?", restore: "Replace your tree with the examples?" }[b.id]; }
   }
 });
 
-// Pan, zoom, select
+// Drag a node (moves its whole branch), drag empty space to pan, click to select
 const map = document.getElementById("map"); let drag = null;
-map.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; map.setPointerCapture(e.pointerId); });
+map.addEventListener("pointerdown", e => { const n = nodes[e.target.closest(".node")?.dataset.id];
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, moved: false }; map.setPointerCapture(e.pointerId); });
 map.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (Math.hypot(dx, dy) > 4) { drag.moved = true; map.classList.add("drag"); view.x = drag.vx + dx; view.y = drag.vy + dy; world.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); } });
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true; map.classList.add("drag");
+  if (drag.n) { drag.n.dx = drag.ox + dx / view.k; drag.n.dy = drag.oy + dy / view.k; drawMap(); }
+  else { view.x = drag.vx + dx; view.y = drag.vy + dy; world.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); } });
 map.addEventListener("pointerup", e => { const d = drag; drag = null; map.classList.remove("drag");
+  if (d?.moved && d.n) save();
   if (d && !d.moved) { const g = document.elementFromPoint(e.clientX, e.clientY)?.closest(".node"); selected = g ? g.dataset.id : null; draw(); } });
 map.addEventListener("keydown", e => { const g = e.target.closest?.(".node"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selected = g.dataset.id; draw(); } });
 function zoom(f, cx = innerWidth / 2, cy = innerHeight / 2) { const k = Math.min(4, Math.max(.15, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; draw(); }
 map.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
 zin.onclick = () => zoom(1.25); zout.onclick = () => zoom(.8); zfit.onclick = fit;
+zreset.onclick = () => { for (const n of Object.values(nodes)) { delete n.dx; delete n.dy; } save(); fit(); };
 addEventListener("resize", fit);
 fit();
 </script>
