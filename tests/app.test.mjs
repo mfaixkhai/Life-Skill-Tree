@@ -78,8 +78,9 @@ test('tap a node: focus moves to it; tap You: profile with starting skills', asy
   await p.goto(PAGE); await p.waitForSelector('.node');
   const id = await p.evaluate(() => Object.values(nodes).find(n => n.name === 'Busk in Tokyo').id);
   await p.evaluate(id => select(id), id);
-  const c = await p.locator(`.node[data-id="${id}"] .shape`).boundingBox(), a = await p.evaluate(() => area());
-  assert.ok(Math.abs(c.x + c.width / 2 - a.w / 2) < 30 && Math.abs(c.y + c.height / 2 - (a.top + a.h / 2)) < 30, 'node is centred in the free area');
+  const a = await p.evaluate(() => area()), lit = await p.locator('.node.path .shape').evaluateAll(els => els.map(e => e.getBoundingClientRect().toJSON()));
+  assert.ok(lit.length >= 10, 'the whole path to the dream is lit');
+  for (const c of lit) assert.ok(c.x >= 0 && c.x + c.width <= a.w && c.y >= a.top - 10 && c.y + c.height <= a.top + a.h + 10, 'every lit node fits in the free area');
   await p.click('#zfit'); // the focus moved the view out to the edge
   const hub = await p.locator('.hub .hub-bg').boundingBox();
   await p.mouse.click(hub.x + hub.width / 2, hub.y + hub.height / 2);
