@@ -221,3 +221,25 @@ test('drag: Branch moves the whole branch, One node moves just that node; add a 
   assert.equal(await p.evaluate(() => areaOf(Object.values(nodes).find(x => x.name === 'Speak Japanese')).name), 'Fitness');
   await p.close();
 });
+
+test('sub-areas: nest inside an area, sit further out, fold with their parent, move up when deleted', async () => {
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const f = n => `Object.values(nodes).find(x => x.name === ${JSON.stringify(n)})`;
+  await p.evaluate(`select(${f('Music')}.id)`);
+  await p.fill('#subName', 'Guitar'); await p.click('#newSub button');
+  await p.evaluate(`select(${f('Guitar')}.id)`);
+  await p.selectOption('#dreamSel', { label: 'Play guitar at an open mic (in Music)' }); await p.click('#toArea button');
+  const r = await p.evaluate(`(() => {
+    const pos = layout(), d = n => Math.hypot(pos[n.id].x, pos[n.id].y), m = ${f('Music')}, g = ${f('Guitar')};
+    const o = { further: d(g) > d(m), path: areaPath(g), inMusic: members(m).some(x => x.name === 'Chords') };
+    const line = [...document.querySelectorAll('#world line')].some(l => Math.abs(+l.getAttribute('x1') - pos[g.id].x) < .01 && Math.abs(+l.getAttribute('x2') - pos[${f('Open chords')}.id].x) < .01);
+    o.starterFromSub = line;
+    m.closed = true; drawMap(); o.subHidden = !document.querySelector('.node[data-id="' + g.id + '"]');
+    m.closed = false; return o; })()`);
+  assert.deepEqual(r, { further: true, path: 'Music › Guitar', inMusic: true, starterFromSub: true, subHidden: true });
+  await p.evaluate(`(selected = ${f('Guitar')}.id, editing = true, panel())`);
+  await p.click('#del'); await p.click('#del');
+  assert.equal(await p.evaluate(`areaOf(${f('Play guitar at an open mic')}).name`), 'Music', 'dream moves up to the parent area');
+  await p.close();
+});
