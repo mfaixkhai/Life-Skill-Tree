@@ -60,13 +60,13 @@ aside { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; overflow-y: 
   border-left: 1px solid var(--line); padding: calc(env(safe-area-inset-top,0px) + 18px) max(18px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) 18px;
   display: flex; flex-direction: column; gap: 16px; backdrop-filter: blur(6px); }
 @media (max-width: 720px) {
-  aside { top: auto; left: 0; width: auto; max-height: 20%; box-sizing: border-box; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
+  aside { top: auto; left: 0; width: auto; max-height: 25%; box-sizing: border-box; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
     padding-top: 10px; padding-left: max(16px, env(safe-area-inset-left,0px)); padding-right: max(16px, env(safe-area-inset-right,0px)); }
-  aside.collapsed { bottom: 0; border-bottom: 0; border-radius: 14px 14px 0 0; }
+  aside.collapsed { bottom: 0; border-bottom: 0; border-radius: 14px 14px 0 0; height: auto !important; }
   .handle::before { content: ""; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
   .handle::after { content: "Hide ⌄"; }
   aside.collapsed .handle::after { content: "Show ⌃"; }
-  .zoom { bottom: calc(var(--sheet-h, 20vh) + 12px); }
+  .zoom { bottom: calc(var(--sheet-h, 25vh) + 12px); }
   .handle { touch-action: none; min-height: 32px; }
 }
 h2 { font: 20px var(--display); margin: 0; text-wrap: balance; }
@@ -365,16 +365,35 @@ zreset.onclick = () => { for (const n of Object.values(nodes)) { delete n.dx; de
 function select(id) { if (id !== selected) editing = false; selected = id; if (id) setSheet(true); draw(); }
 const sheet = document.getElementById("sheet"), toggle = document.getElementById("toggle");
 function setSheet(open) {
-  if (open === !sheet.classList.contains("collapsed")) return;
   sheet.classList.toggle("collapsed", !open); toggle.setAttribute("aria-expanded", open);
   try { localStorage.setItem(KEY + "-panel", open ? "open" : "hidden"); } catch {}
   fit();
 }
-let swipe = null;
-toggle.addEventListener("pointerdown", e => { swipe = { y: e.clientY, moved: false }; try { toggle.setPointerCapture(e.pointerId); } catch {} });
-toggle.addEventListener("pointermove", e => { if (swipe && Math.abs(e.clientY - swipe.y) > 25) { swipe.moved = true; setSheet(e.clientY < swipe.y); } });
-toggle.addEventListener("pointerup", () => { setTimeout(() => swipe = null); });
-toggle.onclick = () => { if (!swipe?.moved) setSheet(sheet.classList.contains("collapsed")); };
+// Phone: drag the panel bar to any height (remembered); drag it nearly closed to hide. Computer: swipe up/down.
+const phone = () => innerWidth <= 720;
+const sizeSheet = h => { sheet.style.height = h ? h + "px" : ""; sheet.style.maxHeight = h ? "none" : ""; };
+let swipe = null, ignoreTap = false;
+toggle.addEventListener("pointerdown", e => { ignoreTap = false; swipe = { y: e.clientY, h: sheet.offsetHeight, moved: false, dy: 0, wasHidden: sheet.classList.contains("collapsed") }; try { toggle.setPointerCapture(e.pointerId); } catch {} });
+toggle.addEventListener("pointermove", e => {
+  if (!swipe) return; const dy = swipe.dy = e.clientY - swipe.y;
+  if (!swipe.moved && Math.abs(dy) < 8) return;
+  swipe.moved = true;
+  if (!phone()) { if (Math.abs(dy) > 25) setSheet(dy < 0); return; }
+  sheet.classList.remove("collapsed"); sizeSheet(Math.round(Math.min(innerHeight * .85, Math.max(60, swipe.h - dy))));
+});
+toggle.addEventListener("pointerup", () => {
+  if (swipe?.moved && phone()) {
+    const h = sheet.offsetHeight;
+    if (h < 110 && swipe.wasHidden && swipe.dy < 0) { sizeSheet(savedH()); setSheet(true); } // short pull up from hidden: open at the usual size
+    else if (h < 110) { sizeSheet(savedH()); setSheet(false); } // nearly closed: hide, keep the last good size
+    else { try { localStorage.setItem(KEY + "-panel-h", h); } catch {} setSheet(true); }
+  }
+  if (swipe?.moved) ignoreTap = true; // the browser sends a tap after every drag; skip it
+  swipe = null;
+});
+const savedH = () => { try { return Number(localStorage.getItem(KEY + "-panel-h")) || 0; } catch { return 0; } };
+if (phone()) sizeSheet(savedH());
+toggle.onclick = () => { if (ignoreTap) { ignoreTap = false; return; } setSheet(sheet.classList.contains("collapsed")); };
 try { if (localStorage.getItem(KEY + "-panel") === "hidden") { sheet.classList.add("collapsed"); toggle.setAttribute("aria-expanded", false); } } catch {}
 // keep the zoom buttons just above the phone panel, whatever its height
 new ResizeObserver(() => document.documentElement.style.setProperty("--sheet-h", sheet.offsetHeight + "px")).observe(sheet);

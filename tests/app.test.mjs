@@ -114,15 +114,22 @@ test('phone: no zoom on typing, small panel, swipe to hide/show, no pulse on uns
   const size = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#goalName')).fontSize));
   assert.ok(size >= 16, 'iPhone only zooms into fields under 16px');
   const sheetH = async () => (await p.locator('#sheet').boundingBox()).height;
-  assert.ok(await sheetH() <= 844 * 0.2 + 1, 'panel is at most a fifth of the screen');
+  assert.ok(await sheetH() <= 844 * 0.25 + 1, 'panel is at most a quarter of the screen (panel 1 : tree 4... by default)');
   assert.equal(await p.locator('.node.next.locked').count(), 0, 'unstarted nodes do not pulse');
   assert.ok(await p.locator('.node.next.learning').count() > 0, 'started nodes ready to master still pulse');
 
   const t = await p.locator('#toggle').boundingBox(), x = t.x + t.width / 2, y = t.y + t.height / 2;
-  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y + 60, { steps: 4 }); await p.mouse.up();
-  assert.equal(await p.locator('#panel').isVisible(), false, 'swipe down hides');
+  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y + 150, { steps: 6 }); await p.mouse.up();
+  assert.equal(await p.locator('#panel').isVisible(), false, 'drag down most of the way hides');
   const t2 = await p.locator('#toggle').boundingBox();
-  await p.mouse.move(x, t2.y + 10); await p.mouse.down(); await p.mouse.move(x, t2.y - 60, { steps: 4 }); await p.mouse.up();
-  assert.equal(await p.locator('#panel').isVisible(), true, 'swipe up shows');
+  await p.mouse.move(x, t2.y + 10); await p.mouse.down(); await p.mouse.move(x, t2.y - 30, { steps: 4 }); await p.mouse.up(); // a short pull is enough
+  const state = () => p.evaluate(() => JSON.stringify({ h: sheet.offsetHeight, hidden: sheet.classList.contains('collapsed'), toggleY: Math.round(toggle.getBoundingClientRect().y), vh: innerHeight }));
+  assert.equal(await p.locator('#panel').isVisible(), true, 'swipe up shows ' + await state() + ' t2=' + JSON.stringify(t2));
+  const t3 = await p.locator('#toggle').boundingBox();
+  await p.mouse.move(x, t3.y + 10); await p.mouse.down(); await p.mouse.move(x, t3.y - 250, { steps: 6 }); await p.mouse.up();
+  const big = await sheetH();
+  assert.ok(big > 844 * 0.25 + 100, 'drag up makes the panel taller than the default');
+  await p.reload(); await p.waitForSelector('.node');
+  assert.ok(Math.abs(await sheetH() - big) < 2, 'chosen height is remembered');
   await p.close();
 });
