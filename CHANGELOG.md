@@ -2,6 +2,21 @@
 
 Every change to the app is listed here, newest first. Each entry says what changed for the user (features, UI) and for the code (functions, data).
 
+## 0.4.0 — 2026-12-02
+
+### Added
+- Hide or show the panel with one tap (bottom bar on phones, top right on computers). Your choice is remembered.
+- Pinch with two fingers to zoom in and out.
+- Tapping a node now shows its details: status, type, progress, description, and everything it needs (tap one to open it). An Edit button opens the editing form.
+
+### Changed
+- "Notes / resources" is now called "Description".
+- The tree fits its real outline, so it shows larger, and no longer starts hidden behind the phone panel.
+- A new goal opens straight in edit mode so you can add what it needs.
+- On phones the panel takes at most a fifth of the screen; swipe its top bar up to show it, down to hide it.
+- iPhone no longer zooms in when you tap a text box.
+- Only started nodes that are ready to master pulse; unstarted nodes no longer glow.
+
 ## 0.3.0 — 2026-12-02
 
 ### Added

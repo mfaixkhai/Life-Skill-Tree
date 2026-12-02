@@ -20,6 +20,8 @@ test('skill tree app', async () => {
 
   const goal = await p.locator('.node.goal .shape').first().boundingBox();
   await p.mouse.click(goal.x + goal.width / 2, goal.y + goal.height / 2);
+  assert.ok(await p.locator('#panel .subs li').count() > 0, 'details list what the goal needs');
+  await p.click('#edit');
   await p.fill('#childName', 'Music theory'); await p.click('#newChild button');
   assert.equal(await count(), start + 1, 'sub-skill added');
 
@@ -81,4 +83,46 @@ test('sync: new device loads the Sheet tree, edits are saved back', async () => 
   assert.equal(posts.length, 1, 'one save sent after the edit');
   assert.equal(posts[0].key, 'secret');
   assert.ok(Object.values(posts[0].tree).some(n => n.name === 'Learn to swim'));
+});
+
+test('phone: hide panel makes the tree bigger, pinch zooms', async () => {
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const k = () => p.evaluate(() => view.k);
+  await p.click('#toggle');
+  assert.equal(await p.locator('#panel').isVisible(), false, 'panel hidden');
+  assert.ok((await p.locator('#sheet').boundingBox()).height < 80, 'panel shrinks to a small bar');
+
+  const before = await k();
+  await p.evaluate(() => { // two fingers moving apart
+    const fire = (type, id, x, y) => map.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' }));
+    fire('pointerdown', 1, 150, 400); fire('pointerdown', 2, 240, 400);
+    fire('pointermove', 1, 100, 400); fire('pointermove', 2, 290, 400);
+    fire('pointerup', 1, 100, 400); fire('pointerup', 2, 290, 400);
+  });
+  assert.ok(await k() > before * 1.5, 'pinch out zooms in');
+  assert.equal(await p.evaluate(() => selected), null, 'pinch does not select a node');
+
+  await p.click('#toggle');
+  assert.equal(await p.locator('#panel').isVisible(), true, 'panel shown again');
+  await p.close();
+});
+
+test('phone: no zoom on typing, small panel, swipe to hide/show, no pulse on unstarted nodes', async () => {
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const size = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#goalName')).fontSize));
+  assert.ok(size >= 16, 'iPhone only zooms into fields under 16px');
+  const sheetH = async () => (await p.locator('#sheet').boundingBox()).height;
+  assert.ok(await sheetH() <= 844 * 0.2 + 1, 'panel is at most a fifth of the screen');
+  assert.equal(await p.locator('.node.next.locked').count(), 0, 'unstarted nodes do not pulse');
+  assert.ok(await p.locator('.node.next.learning').count() > 0, 'started nodes ready to master still pulse');
+
+  const t = await p.locator('#toggle').boundingBox(), x = t.x + t.width / 2, y = t.y + t.height / 2;
+  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y + 60, { steps: 4 }); await p.mouse.up();
+  assert.equal(await p.locator('#panel').isVisible(), false, 'swipe down hides');
+  const t2 = await p.locator('#toggle').boundingBox();
+  await p.mouse.move(x, t2.y + 10); await p.mouse.down(); await p.mouse.move(x, t2.y - 60, { steps: 4 }); await p.mouse.up();
+  assert.equal(await p.locator('#panel').isVisible(), true, 'swipe up shows');
+  await p.close();
 });
