@@ -2,6 +2,22 @@
 
 Every change to the app is listed here, newest first. Each entry says what changed for the user (features, UI) and for the code (functions, data).
 
+## 0.5.0 — 2026-12-02
+
+### Changed
+- The tree now grows from the inside out, like a game skill tree: the basics sit next to You, and each dream sits on the outer edge.
+- New rule: you can start a node once everything it needs is mastered. Nodes that need nothing connect to You and are where you begin.
+
+### Added
+- Tap a node: it and every node on the way to it glow white, the rest fade, and the screen moves to it.
+- Tap You: your profile (name, photo, about), progress, starting skills, what you can do now, and your dreams.
+- Icon (emoji) or picture on any node.
+- Links across branches: a node can also need nodes from other branches, even another dream. Loops are blocked.
+- Long names wrap onto more lines.
+
+### Sync
+- `apps-script/Code.gs` now splits each save across cells so pictures fit, and saves your profile. Paste the new code and deploy a new version (see README). Older saves still load.
+
 ## 0.4.1 — 2026-12-02
 
 ### Changed

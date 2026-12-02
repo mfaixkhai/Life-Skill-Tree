@@ -25,3 +25,13 @@ Sync does not work inside the Claude artifact preview, because that preview cann
 - **Android (Chrome)**: ⋮ → **Install app** or **Add to Home screen**.
 - Still shows the address bar? Delete the icon and add it again; the phone saves the settings when the icon is added.
 - On iPhone the home-screen app has its own storage, separate from Safari: connect sync once inside it with your key.
+
+## Updating the Google Sheet script
+
+When `apps-script/Code.gs` changes (it did in 0.5.0, so pictures fit):
+
+1. Open your Sheet → **Extensions → Apps Script**.
+2. Select all the old code, delete it, paste the new `Code.gs`, and **Save**.
+3. **Deploy → Manage deployments** → pencil icon (Edit) → **Version: New version** → **Deploy**.
+
+The web app URL stays the same, so the app keeps working. Your key (`TREE_KEY`) stays as it is.
