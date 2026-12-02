@@ -170,3 +170,25 @@ test('phone: no zoom on typing, small panel, swipe to hide/show, no pulse on uns
   assert.ok(Math.abs(await sheetH() - big) < 2, 'chosen height is remembered');
   await p.close();
 });
+
+test('life areas: gate between You and first skills; hide branches; deleting an area keeps dreams', async () => {
+  const p = await b.newPage();
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const r = await p.evaluate(() => {
+    const f = n => Object.values(nodes).find(x => x.name === n), o = {};
+    const fromYou = () => [...document.querySelectorAll('#world line')].filter(l => l.getAttribute('x1') === '0' && l.getAttribute('y1') === '0').length;
+    drawMap(); o.linesFromYou = fromYou();                                  // only the 3 areas touch You
+    o.areaNotNeeded = !needs(f('Weekly mileage plan')).length && blocked(f('Weekly mileage plan'), 'learning') === ''; // areas never block
+    f('Music').closed = true; drawMap();
+    o.hiddenGone = !document.querySelector(`.node[data-id="${f('Chords').id}"]`);
+    o.closedLabel = document.querySelector(`.node[data-id="${f('Music').id}"]`).textContent.includes('hidden');
+    select(f('Chords').id); o.reopened = !f('Music').closed;
+    const music = f('Music'); selected = music.id; editing = true; panel();
+    return o;
+  });
+  assert.deepEqual(r, { linesFromYou: 3, areaNotNeeded: true, hiddenGone: true, closedLabel: true, reopened: true });
+  await p.click('#del'); await p.click('#del');
+  const after = await p.evaluate(() => ({ areaGone: !Object.values(nodes).some(n => n.name === 'Music'), dreamKept: !!Object.values(nodes).find(n => n.name === 'Play guitar at an open mic' && !n.area) }));
+  assert.deepEqual(after, { areaGone: true, dreamKept: true });
+  await p.close();
+});

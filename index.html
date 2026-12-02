@@ -51,6 +51,11 @@ body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); ove
 .node.path .shape { stroke: var(--path); stroke-width: 3; filter: url(#glow); }
 .node.path text { fill: var(--path); }
 .node.dim { opacity: .35; }
+.node.area .shape { fill: var(--sky-2); stroke: var(--goal); stroke-width: 2.5; }
+.node.area .shape.inner { stroke-width: 1; opacity: .6; }
+.node.area text { fill: var(--fg); font: 13px var(--display); }
+.node.area.closed .shape { stroke-dasharray: 5 4; }
+.edge.area { stroke: var(--goal); opacity: .5; stroke-width: 2.5; }
 .node .emoji { text-anchor: middle; dominant-baseline: central; stroke: none; fill: var(--fg); }
 .hub text { fill: var(--fg); font: 18px var(--display); text-anchor: middle; }
 
@@ -160,6 +165,9 @@ function sample() {
   add("Hiragana & katakana", "knowledge", g3, "mastered"); const j = add("Grammar", "skill", g3); add("Particles", "knowledge", j, "learning"); add("Listening practice", "skill", g3, "learning");
   const g4 = add("Busk in Tokyo", "goal", null, "locked", "Needs two other dreams first.");
   n[g4].links = [g1, g3];
+  // Life areas: like a class's start in a game, each is the gate its dreams' first skills grow from
+  const area = (name, icon, ...dreams) => { const id = add(name, "area", null); n[id].icon = icon; for (const d of dreams) n[d].area = id; };
+  area("Music", "🎸", g1, g4); area("Fitness", "🏃", g2); area("Languages", "🗣️", g3);
   return n;
 }
 let nodes; try { nodes = JSON.parse(localStorage.getItem(KEY)) || sample(); } catch { nodes = sample(); }
@@ -201,15 +209,23 @@ async function pull(preferRemote) {
 
 // Graph helpers. A node "needs" its children plus any linked nodes; those sit nearer "You".
 const kids = id => Object.values(nodes).filter(n => n.parent === id);
+// Life areas: a gate between You and the first skills of the dreams inside it
+const isArea = n => n?.type === "area";
+const areas = () => Object.values(nodes).filter(isArea);
+const rootOf = n => { while (n.parent && nodes[n.parent]) n = nodes[n.parent]; return n; };
+const areaOf = n => { const a = nodes[rootOf(n).area]; return isArea(a) ? a : null; };
+const members = a => Object.values(nodes).filter(n => !isArea(n) && areaOf(n) === a);
+const hidden = n => !isArea(n) && !!areaOf(n)?.closed;
+const items = () => Object.values(nodes).filter(n => !isArea(n));
 const desc = id => kids(id).flatMap(c => [c, ...desc(c.id)]);
 const needs = n => [...kids(n.id), ...(n.links || []).map(id => nodes[id]).filter(Boolean)];
 const usedBy = n => Object.values(nodes).filter(m => m.id === n.parent || m.links?.includes(n.id));
 // Everything on the way from "You" to this node
 function before(id) { const seen = new Set(), walk = n => { for (const p of needs(n)) if (!seen.has(p.id)) { seen.add(p.id); walk(p); } }; if (nodes[id]) walk(nodes[id]); return seen; }
-const progress = id => { const b = [...before(id)].map(i => nodes[i]); return [b.filter(n => n.status === "mastered").length, b.length]; };
-const starters = () => Object.values(nodes).filter(n => !needs(n).length);
+const progress = id => { const b = isArea(nodes[id]) ? members(nodes[id]) : [...before(id)].map(i => nodes[i]); return [b.filter(n => n.status === "mastered").length, b.length]; };
+const starters = () => items().filter(n => !needs(n).length);
 // A link is allowed unless it already exists or would make a loop (A needs B needs A)
-const linkable = n => { const mine = before(n.id); return Object.values(nodes).filter(m => m.id !== n.id && !mine.has(m.id) && !before(m.id).has(n.id)); };
+const linkable = n => { const mine = before(n.id); return items().filter(m => m.id !== n.id && !mine.has(m.id) && !before(m.id).has(n.id)); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -228,20 +244,23 @@ const nextSteps = () => Object.values(nodes).filter(n => n.status === "learning"
 // Layout, inside to outside: a node's ring = 1 + the longest chain of things it needs.
 // Basics sit next to "You"; a dream sits on the outer edge. Each dream gets an angle slice by its leaf count.
 function layout() {
-  const pos = {}, all = Object.values(nodes), lv = {}, busy = new Set();
-  const level = n => { if (lv[n.id]) return lv[n.id]; if (busy.has(n.id)) return 1; busy.add(n.id); return lv[n.id] = 1 + Math.max(0, ...needs(n).map(level)); };
+  const pos = {}, all = Object.values(nodes).filter(n => !hidden(n)), lv = {}, busy = new Set();
+  // areas sit on ring 1; skills inside an area start one ring further out
+  const level = n => { if (isArea(n)) return 1; if (lv[n.id]) return lv[n.id]; if (busy.has(n.id)) return 1; busy.add(n.id);
+    const pre = needs(n).filter(q => !hidden(q)); return lv[n.id] = pre.length ? 1 + Math.max(...pre.map(level)) : areaOf(n) ? 2 : 1; };
   const leaves = id => { const k = kids(id); return k.length ? k.reduce((s, c) => s + leaves(c.id), 0) : 1; };
   const count = []; for (const n of all) { const l = level(n); count[l] = (count[l] || 0) + 1; }
   // Each ring grows when it gets crowded: every node gets ~100px of circumference
-  const R = [70]; for (let l = 1; l < count.length; l++) R[l] = Math.max(l === 1 ? 140 : R[l - 1] + 130, (count[l] || 0) * 100 / (2 * Math.PI));
+  const R = [70]; for (let l = 1; l < count.length; l++) R[l] = Math.max(l === 1 ? 140 : R[l - 1] + 100, (count[l] || 0) * 100 / (2 * Math.PI));
   // dx/dy = how far the user dragged a node; the things it needs move with it
-  const share = n => leaves(n.id) + (n.parent ? 0 : 2);
+  const share = n => isArea(n) ? (n.closed ? 2 : members(n).filter(m => !m.parent).reduce((s, d) => s + share(d), 0) || 2) : leaves(n.id) + (n.parent ? 0 : 2);
   const place = (list, a0, a1, ox, oy) => {
     const total = list.reduce((s, n) => s + share(n), 0); let a = a0;
     for (const n of list) { const span = (a1 - a0) * share(n) / total, mid = a + span / 2, nx = ox + (n.dx || 0), ny = oy + (n.dy || 0), r = R[level(n)];
-      pos[n.id] = { x: Math.cos(mid) * r + nx, y: Math.sin(mid) * r + ny }; place(kids(n.id), a, a + span, nx, ny); a += span; }
+      pos[n.id] = { x: Math.cos(mid) * r + nx, y: Math.sin(mid) * r + ny };
+      place(isArea(n) ? (n.closed ? [] : members(n).filter(m => !m.parent)) : kids(n.id), a, a + span, nx, ny); a += span; }
   };
-  place(kids(null), -Math.PI / 2, Math.PI * 1.5, 0, 0); return pos;
+  place(kids(null).filter(n => isArea(n) || !areaOf(n)), -Math.PI / 2, Math.PI * 1.5, 0, 0); return pos;
 }
 
 // Long names wrap onto more lines
@@ -254,8 +273,9 @@ function wrap(text, max) {
 }
 const label = (lines, x, y, attrs = "") => `<text x="${x}" y="${y}" ${attrs}>${lines.map((l, i) => `<tspan x="${x}" dy="${i ? "1.15em" : 0}">${esc(l)}</tspan>`).join("")}</text>`;
 
-const SIZE = { goal: 20, skill: 14, knowledge: 11 };
+const SIZE = { goal: 20, skill: 14, knowledge: 11, area: 26 };
 function shape(n) {
+  if (isArea(n)) return `<circle class="shape" r="26"/><circle class="shape inner" r="20"/>`;
   if (n.type === "goal") return `<rect class="shape" x="-20" y="-20" width="40" height="40" rx="4" transform="rotate(45)"/>`;
   if (n.type === "knowledge") return `<rect class="shape" x="-11" y="-11" width="22" height="22" rx="3"/>`;
   return `<circle class="shape" r="14"/>`;
@@ -271,23 +291,27 @@ function draw() { drawMap(); panel(); }
 function drawMap() {
   const pos = layout(), w = document.getElementById("world");
   // Selected node: it and everything before it glow white. "You": your starting skills glow.
-  const path = selected === "you" ? new Set(starters().map(n => n.id)) : nodes[selected] ? new Set([selected, ...before(selected)]) : null;
+  const sel = nodes[selected], path = selected === "you" ? new Set([...starters().map(n => n.id), ...areas().map(a => a.id)])
+    : isArea(sel) ? new Set([sel.id, ...members(sel).filter(m => !needs(m).length).map(m => m.id)])
+    : sel ? new Set([selected, ...before(selected), ...(areaOf(sel) ? [areaOf(sel).id] : [])]) : null;
   let edges = "", ns = "";
   for (const n of Object.values(nodes)) {
-    const p = pos[n.id], pre = needs(n);
+    const p = pos[n.id]; if (!p) continue; // inside a hidden area
+    const pre = needs(n).filter(q => pos[q.id]), gate = areaOf(n);
     const line = (q, from, cls) => `<line class="edge ${cls}${path && path.has(n.id) && (from === "you" || path.has(from)) ? " lit" : ""}" x1="${q.x}" y1="${q.y}" x2="${p.x}" y2="${p.y}"/>`;
-    if (!pre.length) edges += line({ x: 0, y: 0 }, "you", n.status);
+    if (isArea(n)) edges += line({ x: 0, y: 0 }, "you", "area");
+    else if (!needs(n).length) edges += gate ? line(pos[gate.id], gate.id, n.status) : line({ x: 0, y: 0 }, "you", n.status);
     for (const q of pre) edges += line(pos[q.id], q.id, (n.status !== "locked" ? n.status : "") + (q.parent === n.id ? "" : " link"));
-    const big = n.img || n.icon ? 1.5 : 1, r = SIZE[n.type] * big;
+    const big = isArea(n) ? 1 : n.img || n.icon ? 1.5 : 1, r = SIZE[n.type] * big;
     const lines = wrap(n.name, n.type === "goal" ? 18 : 14);
     let lab;
     if (n.type === "goal") { // dream labels point away from the hub so they never cover it
       const d = Math.hypot(p.x, p.y) || 1, ux = p.x / d, uy = p.y / d, lift = uy < -.3 ? (lines.length - 1) * 17 : 0;
       lab = label(lines, Math.round(ux * (r + 16)), Math.round(uy * (r + 20) + 5 - lift), `style="text-anchor:${ux > .3 ? "start" : ux < -.3 ? "end" : "middle"}"`);
-    } else lab = label(lines, 0, Math.round(r + 16));
-    const cls = `node ${n.type} ${n.status}${n.id === selected ? " sel" : ""}${n.status === "learning" ? " next" : ""}${path ? (path.has(n.id) ? " path" : " dim") : ""}`;
-    ns += `<g class="${cls}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${n.status}" transform="translate(${p.x},${p.y})">
-      <circle class="ring" r="${r + 12}" fill="none"/><g transform="scale(${big})">${shape(n)}</g>${art(n, Math.round(r * .82))}${lab}</g>`;
+    } else lab = label(isArea(n) && n.closed ? [...lines, `+${members(n).length} hidden`] : lines, 0, Math.round(r + 16));
+    const cls = `node ${n.type} ${n.status || ""}${n.closed ? " closed" : ""}${n.id === selected ? " sel" : ""}${n.status === "learning" ? " next" : ""}${path ? (path.has(n.id) ? " path" : " dim") : ""}`;
+    ns += `<g class="${cls}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}${n.status ? ", " + n.status : ""}" transform="translate(${p.x},${p.y})">
+      <circle class="ring" r="${r + 12}" fill="none"/><g transform="scale(${big})">${shape(n)}</g>${art(n, Math.round(isArea(n) ? 15 : r * .82))}${lab}</g>`;
   }
   const me = profile.name || "You";
   const hub = `<g class="hub${selected === "you" ? " sel" : ""}" data-id="you" tabindex="0" role="button" aria-label="Your profile">
@@ -333,7 +357,7 @@ const picField = (id, has) => `<label>Picture<input id="${id}" type="file" accep
 function panel() {
   const el = document.getElementById("panel"), n = nodes[selected];
   if (selected === "you") {
-    const all = Object.values(nodes), m = all.filter(x => x.status === "mastered").length, l = all.filter(x => x.status === "learning").length;
+    const all = items(), m = all.filter(x => x.status === "mastered").length, l = all.filter(x => x.status === "learning").length;
     if (editing) {
       el.innerHTML = `<section><div class="titlerow"><h2>Edit profile</h2><button id="done" class="primary">Done</button></div></section>
         <section><label>Name<input id="pName" value="${esc(profile.name || "")}" placeholder="Your name"></label>
@@ -351,12 +375,35 @@ function panel() {
       <div class="row"><button id="back">← Home</button></div>`;
     return;
   }
+  if (isArea(n)) {
+    const ms = members(n), [m, t] = progress(n.id), dreams = ms.filter(x => !x.parent);
+    if (editing) {
+      el.innerHTML = `<section><div class="crumbs">Life area</div><div class="titlerow"><h2>Edit</h2><button id="done" class="primary">Done</button></div></section>
+        <section><label>Name<input id="fName" value="${esc(n.name)}"></label>
+        <label>Icon<input id="fIcon" value="${esc(n.icon || "")}" maxlength="8" placeholder="An emoji, e.g. 💪"></label>
+        <label>Description<textarea id="fNotes" placeholder="What this part of your life is about">${esc(n.notes || "")}</textarea></label></section><hr>
+        <div class="row"><button id="back">← Home</button><button id="del" class="danger">Delete area</button></div>
+        <p class="hint">Deleting an area keeps its dreams; they connect to You directly.</p>`;
+      return;
+    }
+    el.innerHTML = `<section><div class="crumbs">Life area</div>
+        <div class="titlerow"><h2>${n.icon ? esc(n.icon) + " " : ""}${esc(n.name)}</h2><button id="edit" class="icon-btn" aria-label="Edit ${esc(n.name)}">${pencil}Edit</button></div>
+        ${t ? `<div class="bar"><span style="width:${m / t * 100}%"></span></div><span class="meta">${m} / ${t} mastered</span>` : ""}
+        ${n.notes ? `<p class="desc">${esc(n.notes)}</p>` : ""}
+        <button id="areaToggle" class="${n.closed ? "primary" : ""}">${n.closed ? `Show its branches (${ms.length})` : "Hide its branches"}</button></section>
+      <section><div class="eyebrow">Dreams (${dreams.length})</div>${list(dreams, c => { const [a, b] = progress(c.id); return `${a}/${b}`; }, "No dreams here yet. Open a dream, tap Edit, and pick this area.")}</section>
+      <section><div class="eyebrow">Starting skills</div>${list(ms.filter(x => !needs(x).length), c => c.status === "mastered" ? "Mastered" : stepMeta(c), "None yet.")}</section><hr>
+      <div class="row"><button id="back">← Home</button></div>`;
+    return;
+  }
   if (!n) {
-    const goals = Object.values(nodes).filter(x => x.type === "goal");
+    const goals = items().filter(x => x.type === "goal");
     el.innerHTML = `<section><div class="eyebrow">New goal or dream</div>
       <form id="newGoal" class="row"><input id="goalName" placeholder="e.g. Become a pilot" aria-label="Goal name" required><button class="primary">Add</button></form>
       <p class="hint">It goes on the outer edge. Then add the skills it needs; the first ones connect to You.</p></section><hr>
       ${(ns => ns.length ? `<section><div class="eyebrow">Next steps</div>${list(ns.slice(0, 6), stepMeta, "")}</section><hr>` : "")(nextSteps())}
+      <section><div class="eyebrow">Life areas</div><ul class="subs">${areas().map(a => `<li><button data-go="${a.id}"><span class="name">${a.icon ? esc(a.icon) + " " : ""}${esc(a.name)}</span><span class="meta">${members(a).filter(x => !x.parent).length} dreams${a.closed ? " · hidden" : ""}</span></button></li>`).join("")}</ul>
+        <form id="newArea" class="row"><input id="areaName" placeholder="New area, e.g. Fitness" aria-label="New life area" required><button>Add area</button></form></section><hr>
       <section><div class="eyebrow">Your dreams</div><ul class="goals">${goals.map(g => { const [m, t] = progress(g.id);
         return `<li><button data-go="${g.id}"><span>${esc(g.name)}</span><span class="bar"><span style="width:${t ? m / t * 100 : 0}%"></span></span><span class="meta">${m} / ${t} mastered</span></button></li>`; }).join("") || `<li class="hint">No dreams yet.</li>`}</ul></section>
       <hr><section><div class="eyebrow">Sync across devices</div>${sync.url
@@ -391,7 +438,8 @@ function panel() {
       ${[...new Set(STATUS.map(s => s === n.status ? "" : blocked(n, s)).filter(Boolean))].map(w => `<p class="hint">🔒 ${esc(w)}</p>`).join("")}
       <label>Description<textarea id="fNotes" placeholder="What this means, books, courses, milestones…">${esc(n.notes || "")}</textarea></label>
       <label>Icon<input id="fIcon" value="${esc(n.icon || "")}" maxlength="8" placeholder="An emoji, e.g. 🏊"></label>
-      ${picField("fImg", n.img)}</section><hr>
+      ${picField("fImg", n.img)}
+      ${!n.parent ? `<label>Life area<select id="fArea"><option value="">None (connects to You)</option>${areas().map(a => `<option value="${a.id}"${n.area === a.id ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>` : ""}</section><hr>
     <section><div class="eyebrow">Add what this needs</div>
       <form id="newChild" class="row"><input id="childName" placeholder="Sub-skill or knowledge" aria-label="Sub-node name" required>
         <select id="childType" aria-label="Sub-node type"><option value="skill">Skill</option><option value="knowledge">Knowledge</option></select><button class="primary">Add</button></form></section>
@@ -420,6 +468,7 @@ panelEl.addEventListener("submit", e => {
     panel(); pull(true); return; // a newly connected device takes the Sheet's tree, so it never overwrites it
   }
   if (e.target.id === "newChild") { const id = uid(); nodes[id] = { id, name: childName.value.trim(), type: childType.value, parent: selected, status: "locked", notes: "" }; }
+  if (e.target.id === "newArea") { const id = uid(); nodes[id] = { id, name: areaName.value.trim(), type: "area", parent: null, notes: "" }; }
   if (e.target.id === "newLink") { const n = nodes[selected]; n.links = [...(n.links || []), linkSel.value]; }
   save(); fit(); document.getElementById(e.target.id === "newLink" ? "linkSel" : "childName")?.focus();
 });
@@ -433,6 +482,7 @@ panelEl.addEventListener("change", async e => {
   }
   if (id === "pName") { profile.name = e.target.value.trim(); save(); drawMap(); return; }
   if (id === "pAbout") { profile.about = e.target.value; save(); return; }
+  if (id === "fArea") { if (e.target.value) n.area = e.target.value; else delete n.area; save(); fit(); return; }
   if (!n || !["fName", "fType", "fNotes", "fIcon"].includes(id)) return; // other fields must not redraw mid-click
   if (id === "fName" && e.target.value.trim()) n.name = e.target.value.trim();
   if (id === "fType") n.type = e.target.value;
@@ -445,6 +495,7 @@ panelEl.addEventListener("click", e => {
   if (b.dataset.status) { nodes[selected].status = b.dataset.status; save(); draw(); }
   if (b.dataset.go) { select(b.dataset.go); }
   if (b.dataset.unlink) { const n = nodes[selected]; n.links = n.links.filter(id => id !== b.dataset.unlink); save(); fit(); }
+  if (b.id === "areaToggle") { nodes[selected].closed = !nodes[selected].closed; save(); fit(); }
   if (b.id === "fImgDel") { delete nodes[selected].img; save(); draw(); }
   if (b.id === "pImgDel") { delete profile.img; save(); draw(); }
   if (b.id === "back") { select(null); }
@@ -455,7 +506,7 @@ panelEl.addEventListener("click", e => {
   if (["del", "clear", "restore"].includes(b.id)) {
     if (b.dataset.armed) { // two-click confirm (confirm() is unavailable in the viewer)
       if (b.id === "clear") nodes = {}; else if (b.id === "restore") nodes = sample(); else for (const d of [nodes[selected], ...desc(selected)]) delete nodes[d.id];
-      for (const x of Object.values(nodes)) if (x.links) x.links = x.links.filter(id => nodes[id]); // drop links to deleted nodes
+      for (const x of Object.values(nodes)) { if (x.links) x.links = x.links.filter(id => nodes[id]); if (x.area && !nodes[x.area]) delete x.area; } // drop links to deleted nodes
       selected = null; save(); fit();
     } else { b.dataset.armed = 1; b.textContent = { del: `Delete with ${desc(selected).length} sub-nodes?`, clear: "Really clear everything?", restore: "Replace your tree with the examples?" }[b.id]; }
   }
@@ -490,6 +541,7 @@ zreset.onclick = () => { for (const n of Object.values(nodes)) { delete n.dx; de
 // Opening a node shows its details, lights its path and moves the screen to it; tapping empty space just clears it
 function select(id, stay) {
   if (id !== selected) editing = false; selected = id;
+  if (nodes[id] && hidden(nodes[id])) { areaOf(nodes[id]).closed = false; save(); } // opening something inside a hidden area shows the area
   if (id) setSheet(true, false);
   panel(); id && !stay ? focus(id) : drawMap();
 }
