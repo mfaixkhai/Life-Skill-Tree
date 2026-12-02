@@ -192,3 +192,32 @@ test('life areas: gate between You and first skills; hide branches; deleting an 
   assert.deepEqual(after, { areaGone: true, dreamKept: true });
   await p.close();
 });
+
+test('drag: Branch moves the whole branch, One node moves just that node; add a dream to an area', async () => {
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const pos = name => p.evaluate(n => { const id = Object.values(nodes).find(x => x.name === n).id; return layout()[id]; }, name);
+  const dragNode = async name => {
+    const id = await p.evaluate(n => Object.values(nodes).find(x => x.name === n).id, name);
+    const bx = await p.locator(`.node[data-id="${id}"] .shape`).first().boundingBox();
+    await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down();
+    await p.mouse.move(bx.x + 120, bx.y + 60, { steps: 5 }); await p.mouse.up();
+  };
+  let kid = await pos('Strumming patterns');
+  await dragNode('Rhythm');
+  let k2 = await pos('Strumming patterns');
+  assert.ok(Math.hypot(k2.x - kid.x, k2.y - kid.y) > 40, 'branch mode: child follows');
+
+  await p.click('#zreset'); await p.click('#zmove');
+  assert.equal(await p.locator('#zmove').textContent(), 'Move: One node');
+  kid = await pos('Strumming patterns'); const own = await pos('Rhythm');
+  await dragNode('Rhythm');
+  k2 = await pos('Strumming patterns'); const own2 = await pos('Rhythm');
+  assert.ok(Math.hypot(k2.x - kid.x, k2.y - kid.y) < 1, 'one-node mode: child stays');
+  assert.ok(Math.hypot(own2.x - own.x, own2.y - own.y) > 40, 'one-node mode: the node moves');
+
+  await p.evaluate(() => select(Object.values(nodes).find(x => x.name === 'Fitness').id));
+  await p.selectOption('#dreamSel', { label: 'Speak Japanese (in Languages)' }); await p.click('#toArea button');
+  assert.equal(await p.evaluate(() => areaOf(Object.values(nodes).find(x => x.name === 'Speak Japanese')).name), 'Fitness');
+  await p.close();
+});

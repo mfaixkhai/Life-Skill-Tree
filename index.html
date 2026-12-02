@@ -63,7 +63,9 @@ header { position: fixed; top: 0; left: 0; padding: calc(env(safe-area-inset-top
 h1 { font: 24px var(--display); margin: 0; letter-spacing: .04em; }
 .legend { display: flex; gap: 12px; color: var(--muted); font-size: 12px; margin-top: 4px; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; border: 2px solid var(--dim); vertical-align: -1px; }
-.zoom { position: fixed; left: max(16px, env(safe-area-inset-left,0px)); bottom: calc(env(safe-area-inset-bottom,0px) + 16px); display: flex; gap: 6px; }
+.zoom { position: fixed; flex-wrap: wrap; right: max(16px, env(safe-area-inset-right,0px)); pointer-events: none; left: max(16px, env(safe-area-inset-left,0px)); bottom: calc(env(safe-area-inset-bottom,0px) + 16px); display: flex; gap: 6px; }
+.zoom button { pointer-events: auto; }
+#zmove[aria-pressed="true"] { border-color: var(--learn); color: var(--learn); }
 #panel { display: flex; flex-direction: column; gap: 16px; }
 .handle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; padding: 0; color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
 .handle::after { content: "Hide ›"; letter-spacing: 0; text-transform: none; font-size: 13px; color: var(--fg); }
@@ -96,7 +98,8 @@ button:hover { border-color: var(--dim); }
 button.primary { background: var(--goal); color: var(--sky); border-color: var(--goal); font-weight: 600; }
 button.danger { color: var(--danger); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
-.row > input { flex: 1; min-width: 0; }
+.row > input, .row > select { flex: 1; min-width: 0; }
+.linkrow button.name { text-align: left; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; }
 .seg button[aria-pressed="true"].locked { background: var(--line); }
@@ -141,7 +144,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
   <h1>Life Skill Tree</h1>
   <div class="legend"><span><i></i>Locked</span><span><i style="border-color:var(--learn)"></i>Learning</span><span><i style="border-color:var(--master)"></i>Mastered</span></div>
 </header>
-<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button><button id="zmove" aria-pressed="false" title="Choose what dragging a node moves">Move: Branch</button></div>
 <aside id="sheet"><button id="toggle" class="handle" aria-expanded="true" aria-controls="panel">Panel</button><div id="panel"></div></aside>
 
 <script>
@@ -391,7 +394,9 @@ function panel() {
         ${t ? `<div class="bar"><span style="width:${m / t * 100}%"></span></div><span class="meta">${m} / ${t} mastered</span>` : ""}
         ${n.notes ? `<p class="desc">${esc(n.notes)}</p>` : ""}
         <button id="areaToggle" class="${n.closed ? "primary" : ""}">${n.closed ? `Show its branches (${ms.length})` : "Hide its branches"}</button></section>
-      <section><div class="eyebrow">Dreams (${dreams.length})</div>${list(dreams, c => { const [a, b] = progress(c.id); return `${a}/${b}`; }, "No dreams here yet. Open a dream, tap Edit, and pick this area.")}</section>
+      <section><div class="eyebrow">Dreams (${dreams.length})</div>
+        ${dreams.map(d => { const [a, b] = progress(d.id); return `<div class="row linkrow"><button class="name" data-go="${d.id}">${d.icon ? esc(d.icon) + " " : ""}${esc(d.name)} <span class="meta">${a}/${b}</span></button><button data-unarea="${d.id}" aria-label="Take ${esc(d.name)} out of this area">Remove</button></div>`; }).join("") || `<p class="hint">No dreams here yet.</p>`}
+        ${(other => other.length ? `<form id="toArea" class="row"><select id="dreamSel" aria-label="Dream to add to this area">${other.map(d => `<option value="${d.id}">${esc(d.name)}${areaOf(d) ? ` (in ${esc(areaOf(d).name)})` : ""}</option>`).join("")}</select><button class="primary">Add dream</button></form>` : "")(items().filter(d => !d.parent && areaOf(d) !== n))}</section>
       <section><div class="eyebrow">Starting skills</div>${list(ms.filter(x => !needs(x).length), c => c.status === "mastered" ? "Mastered" : stepMeta(c), "None yet.")}</section><hr>
       <div class="row"><button id="back">← Home</button></div>`;
     return;
@@ -468,6 +473,7 @@ panelEl.addEventListener("submit", e => {
     panel(); pull(true); return; // a newly connected device takes the Sheet's tree, so it never overwrites it
   }
   if (e.target.id === "newChild") { const id = uid(); nodes[id] = { id, name: childName.value.trim(), type: childType.value, parent: selected, status: "locked", notes: "" }; }
+  if (e.target.id === "toArea") { nodes[dreamSel.value].area = selected; }
   if (e.target.id === "newArea") { const id = uid(); nodes[id] = { id, name: areaName.value.trim(), type: "area", parent: null, notes: "" }; }
   if (e.target.id === "newLink") { const n = nodes[selected]; n.links = [...(n.links || []), linkSel.value]; }
   save(); fit(); document.getElementById(e.target.id === "newLink" ? "linkSel" : "childName")?.focus();
@@ -495,6 +501,7 @@ panelEl.addEventListener("click", e => {
   if (b.dataset.status) { nodes[selected].status = b.dataset.status; save(); draw(); }
   if (b.dataset.go) { select(b.dataset.go); }
   if (b.dataset.unlink) { const n = nodes[selected]; n.links = n.links.filter(id => id !== b.dataset.unlink); save(); fit(); }
+  if (b.dataset.unarea) { delete nodes[b.dataset.unarea].area; save(); fit(); }
   if (b.id === "areaToggle") { nodes[selected].closed = !nodes[selected].closed; save(); fit(); }
   if (b.id === "fImgDel") { delete nodes[selected].img; save(); draw(); }
   if (b.id === "pImgDel") { delete profile.img; save(); draw(); }
@@ -516,16 +523,19 @@ panelEl.addEventListener("click", e => {
 const map = document.getElementById("map"); let drag = null, pinch = null; const touches = new Map();
 const pinchState = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 map.addEventListener("pointerdown", e => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (touches.size === 2) { if (drag?.n) { drag.n.dx = drag.ox; drag.n.dy = drag.oy; } drag = null; pinch = pinchState(); try { map.setPointerCapture(e.pointerId); } catch {} return; }
+  if (touches.size === 2) { if (drag?.n) { drag.n.dx = drag.ox; drag.n.dy = drag.oy; for (const s of drag.stay) { s.c.dx = s.ox; s.c.dy = s.oy; } } drag = null; pinch = pinchState(); try { map.setPointerCapture(e.pointerId); } catch {} return; }
   if (touches.size > 2) return;
   const n = nodes[e.target.closest(".node")?.dataset.id];
-  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, moved: false }; try { map.setPointerCapture(e.pointerId); } catch {} });
+  // "One node" mode: pull the node's children back by the same amount, so only the node itself moves
+  const stay = n && moveOne ? (isArea(n) ? members(n).filter(m => !m.parent) : kids(n.id)).map(c => ({ c, ox: c.dx || 0, oy: c.dy || 0 })) : [];
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, stay, moved: false }; try { map.setPointerCapture(e.pointerId); } catch {} });
 map.addEventListener("pointermove", e => { if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && touches.size === 2) { const c = pinchState(); view.x += c.x - pinch.x; view.y += c.y - pinch.y; zoom(c.d / pinch.d, c.x, c.y); pinch = c; return; }
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 5) return;
   drag.moved = true; map.classList.add("drag");
-  if (drag.n) { drag.n.dx = drag.ox + dx / view.k; drag.n.dy = drag.oy + dy / view.k; drawMap(); }
+  if (drag.n) { const mx = dx / view.k, my = dy / view.k; drag.n.dx = drag.ox + mx; drag.n.dy = drag.oy + my;
+    for (const s of drag.stay) { s.c.dx = s.ox - mx; s.c.dy = s.oy - my; } drawMap(); }
   else { view.x = drag.vx + dx; view.y = drag.vy + dy; world.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); } });
 const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
 map.addEventListener("pointercancel", e => { lift(e); drag = null; map.classList.remove("drag"); });
@@ -536,6 +546,10 @@ map.addEventListener("keydown", e => { const g = e.target.closest?.(".node, .hub
 function zoom(f, cx = innerWidth / 2, cy = innerHeight / 2) { const k = Math.min(4, Math.max(.15, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; drawMap(); }
 map.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
 zin.onclick = () => zoom(1.25); zout.onclick = () => zoom(.8); zfit.onclick = fit;
+let moveOne = false; try { moveOne = localStorage.getItem(KEY + "-move") === "one"; } catch {}
+const showMove = () => { zmove.textContent = moveOne ? "Move: One node" : "Move: Branch"; zmove.setAttribute("aria-pressed", moveOne); };
+zmove.onclick = () => { moveOne = !moveOne; showMove(); try { localStorage.setItem(KEY + "-move", moveOne ? "one" : "branch"); } catch {} };
+showMove();
 zreset.onclick = () => { for (const n of Object.values(nodes)) { delete n.dx; delete n.dy; } save(); fit(); };
 // Opening a node shows its details (and reopens a hidden panel); a different node leaves edit mode
 // Opening a node shows its details, lights its path and moves the screen to it; tapping empty space just clears it
