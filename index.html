@@ -49,14 +49,24 @@ h1 { font: 24px var(--display); margin: 0; letter-spacing: .04em; }
 .legend { display: flex; gap: 12px; color: var(--muted); font-size: 12px; margin-top: 4px; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; border: 2px solid var(--dim); vertical-align: -1px; }
 .zoom { position: fixed; left: max(16px, env(safe-area-inset-left,0px)); bottom: calc(env(safe-area-inset-bottom,0px) + 16px); display: flex; gap: 6px; }
+#panel { display: flex; flex-direction: column; gap: 16px; }
+.handle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; padding: 0; color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.handle::after { content: "Hide ›"; letter-spacing: 0; text-transform: none; font-size: 13px; color: var(--fg); }
+aside.collapsed .handle::after { content: "‹ Show"; }
+aside.collapsed #panel { display: none; }
+aside.collapsed { width: auto; bottom: auto; border-bottom: 1px solid var(--line); border-radius: 0 0 0 12px; }
 
 aside { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; overflow-y: auto; background: color-mix(in srgb, var(--sky) 92%, transparent);
   border-left: 1px solid var(--line); padding: calc(env(safe-area-inset-top,0px) + 18px) max(18px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) 18px;
   display: flex; flex-direction: column; gap: 16px; backdrop-filter: blur(6px); }
 @media (max-width: 720px) {
   aside { top: auto; left: 0; width: auto; max-height: 48%; box-sizing: border-box; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
-    padding-left: max(16px, env(safe-area-inset-left,0px)); padding-right: max(16px, env(safe-area-inset-right,0px)); }
-  .zoom { bottom: calc(48% + 12px); }
+    padding-top: 10px; padding-left: max(16px, env(safe-area-inset-left,0px)); padding-right: max(16px, env(safe-area-inset-right,0px)); }
+  aside.collapsed { bottom: 0; border-bottom: 0; border-radius: 14px 14px 0 0; }
+  .handle::before { content: ""; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
+  .handle::after { content: "Hide ⌄"; }
+  aside.collapsed .handle::after { content: "Show ⌃"; }
+  .zoom { bottom: calc(var(--sheet-h, 48vh) + 12px); }
 }
 h2 { font: 20px var(--display); margin: 0; text-wrap: balance; }
 .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
@@ -83,6 +93,21 @@ button.danger { color: var(--danger); }
 .meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hint { font-size: 12px; color: var(--muted); margin: 0; }
 section { display: flex; flex-direction: column; gap: 10px; }
+.titlerow { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.titlerow h2 { min-width: 0; overflow-wrap: anywhere; }
+.icon-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.icon-btn svg { width: 15px; height: 15px; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.pill.learning { border-color: var(--learn); color: var(--learn); }
+.pill.mastered { border-color: var(--master); color: var(--master); }
+.desc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.subs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.subs button { width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; }
+.subs .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--dim); flex: none; }
+.dot.learning { border-color: var(--learn); background: #12302f; }
+.dot.mastered { border-color: var(--master); background: var(--master); }
 hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 @media (prefers-reduced-motion: no-preference) { #world { transition: transform .25s ease-out; } #map.drag #world { transition: none; } }
 </style>
@@ -96,7 +121,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
   <div class="legend"><span><i></i>Locked</span><span><i style="border-color:var(--learn)"></i>Learning</span><span><i style="border-color:var(--master)"></i>Mastered</span></div>
 </header>
 <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button></div>
-<aside id="panel"></aside>
+<aside id="sheet"><button id="toggle" class="handle" aria-expanded="true" aria-controls="panel">Panel</button><div id="panel"></div></aside>
 
 <script>
 const TYPES = { goal: "Goal / dream", skill: "Skill", knowledge: "Knowledge" };
@@ -119,7 +144,7 @@ function sample() {
   return n;
 }
 let nodes; try { nodes = JSON.parse(localStorage.getItem(KEY)) || sample(); } catch { nodes = sample(); }
-let selected = null, view = { x: 0, y: 0, k: 1 };
+let selected = null, editing = false, view = { x: 0, y: 0, k: 1 };
 let savedAt = 0; try { savedAt = Number(localStorage.getItem(KEY + "-at")) || 0; } catch {}
 const save = () => {
   savedAt = Date.now();
@@ -213,11 +238,17 @@ function drawMap() {
 }
 
 function fit() {
+  panel(); // draw the panel first so its real height is measured
   const r = document.getElementById("map").getBoundingClientRect(), pos = Object.values(layout());
-  const ext = Math.max(300, ...pos.map(p => Math.max(Math.abs(p.x), Math.abs(p.y)) + 90));
-  const side = innerWidth > 720 ? 340 : 0, bottom = innerWidth > 720 ? 0 : r.height * .48;
-  const w = r.width - side, h = r.height - bottom;
-  view = { k: Math.min(w, h) / (2 * ext), x: w / 2, y: h / 2 + 20 }; draw();
+  const sh = sheet.getBoundingClientRect(), wide = innerWidth > 720;
+  const side = wide && !sheet.classList.contains("collapsed") ? sh.width : 0;
+  // usable area: below the title, above the zoom buttons (and the phone panel)
+  const top = 64, bottom = (wide ? 0 : sh.height) + 64, w = r.width - side, h = r.height - top - bottom;
+  // fit the tree's real outline (plus room for labels), not a circle around "You"
+  const xs = pos.map(p => p.x), ys = pos.map(p => p.y);
+  const x0 = Math.min(-80, ...xs) - 70, x1 = Math.max(80, ...xs) + 70, y0 = Math.min(-80, ...ys) - 40, y1 = Math.max(80, ...ys) + 50;
+  const k = Math.min(1.6, w / (x1 - x0), h / (y1 - y0));
+  view = { k, x: w / 2 - k * (x0 + x1) / 2, y: top + h / 2 - k * (y0 + y1) / 2 }; drawMap();
 }
 
 function panel() {
@@ -240,15 +271,28 @@ function panel() {
     return;
   }
   const path = []; for (let p = nodes[n.parent]; p; p = nodes[p.parent]) path.unshift(p.name);
-  const [m, t] = progress(n.id);
-  el.innerHTML = `<section><div class="crumbs">You${path.map(p => " › " + esc(p)).join("")}</div>
-      <h2>${esc(n.name)}</h2>${t ? `<div class="bar"><span style="width:${m / t * 100}%"></span></div><span class="meta">${m} / ${t} sub-nodes mastered</span>` : ""}</section>
+  const [m, t] = progress(n.id), cap = s => s[0].toUpperCase() + s.slice(1), subs = kids(n.id);
+  const head = `<div class="crumbs">You${path.map(p => " › " + esc(p)).join("")}</div>`;
+  const bar = t ? `<div class="bar"><span style="width:${m / t * 100}%"></span></div><span class="meta">${m} / ${t} sub-nodes mastered</span>` : "";
+  if (!editing) {
+    el.innerHTML = `<section>${head}
+        <div class="titlerow"><h2>${esc(n.name)}</h2><button id="edit" class="icon-btn" aria-label="Edit ${esc(n.name)}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</button></div>
+        <div class="pills"><span class="pill ${n.status}">${cap(n.status)}</span><span class="pill">${TYPES[n.type]}</span></div>${bar}</section>
+      <section><div class="eyebrow">Description</div>${n.notes ? `<p class="desc">${esc(n.notes)}</p>` : `<p class="hint">No description yet. Tap Edit to add one.</p>`}</section>
+      <section><div class="eyebrow">Needs (${subs.length})</div>${subs.length ? `<ul class="subs">${subs.map(c => { const [cm, ct] = progress(c.id);
+          return `<li><button data-go="${c.id}"><span class="dot ${c.status}"></span><span class="name">${esc(c.name)}</span><span class="meta">${ct ? `${cm}/${ct}` : TYPES[c.type]}</span></button></li>`; }).join("")}</ul>`
+        : `<p class="hint">Nothing under this yet. Tap Edit to add sub-skills or knowledge.</p>`}</section><hr>
+      <div class="row"><button id="back">← All goals</button>${n.parent ? `<button data-go="${n.parent}">↑ ${esc(nodes[n.parent].name)}</button>` : ""}</div>`;
+    return;
+  }
+  el.innerHTML = `<section>${head}<div class="titlerow"><h2>Edit</h2><button id="done" class="primary">Done</button></div></section>
     <section><label>Name<input id="fName" value="${esc(n.name)}"></label>
       <label>Type<select id="fType">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${k === n.type ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       <div class="seg" role="group" aria-label="Status">${STATUS.map(s => { const why = s === n.status ? "" : blocked(n, s);
         return `<button class="${s}" data-status="${s}" aria-pressed="${s === n.status}"${why ? ` disabled title="${esc(why)}"` : ""}>${s[0].toUpperCase() + s.slice(1)}</button>`; }).join("")}</div>
       ${STATUS.map(s => s === n.status ? "" : blocked(n, s)).filter(Boolean).map(w => `<p class="hint">🔒 ${esc(w)}</p>`).join("")}
-      <label>Notes / resources<textarea id="fNotes" placeholder="Books, courses, milestones…">${esc(n.notes || "")}</textarea></label></section><hr>
+      <label>Description<textarea id="fNotes" placeholder="What this means, books, courses, milestones…">${esc(n.notes || "")}</textarea></label></section><hr>
     <section><div class="eyebrow">Add what this needs</div>
       <form id="newChild" class="row"><input id="childName" placeholder="Sub-skill or knowledge" aria-label="Sub-node name" required>
         <select id="childType" aria-label="Sub-node type"><option value="skill">Skill</option><option value="knowledge">Knowledge</option></select><button class="primary">Add</button></form></section><hr>
@@ -258,14 +302,14 @@ function panel() {
 const panelEl = document.getElementById("panel");
 panelEl.addEventListener("submit", e => {
   e.preventDefault();
-  if (e.target.id === "newGoal") { const id = uid(); nodes[id] = { id, name: goalName.value.trim(), type: "goal", parent: null, status: "locked", notes: "" }; selected = id; }
+  if (e.target.id === "newGoal") { const id = uid(); nodes[id] = { id, name: goalName.value.trim(), type: "goal", parent: null, status: "locked", notes: "" }; selected = id; editing = true; }
   if (e.target.id === "syncForm") {
     sync = { url: FIXED_URL || syncUrl.value.trim(), key: syncKey.value.trim() };
     try { localStorage.setItem(KEY + "-sync", JSON.stringify(sync)); } catch {}
     panel(); pull(true); return; // a newly connected device takes the Sheet's tree, so it never overwrites it
   }
   if (e.target.id === "newChild") { const id = uid(); nodes[id] = { id, name: childName.value.trim(), type: childType.value, parent: selected, status: "locked", notes: "" }; }
-  save(); fit(); document.getElementById(e.target.id === "newGoal" ? "childName" : "childName")?.focus();
+  save(); fit(); document.getElementById("childName")?.focus();
 });
 panelEl.addEventListener("change", e => {
   const n = nodes[selected]; if (!n || !["fName", "fType", "fNotes"].includes(e.target.id)) return; // other fields must not redraw mid-click
@@ -277,8 +321,10 @@ panelEl.addEventListener("change", e => {
 panelEl.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.status) { nodes[selected].status = b.dataset.status; save(); draw(); }
-  if (b.dataset.go) { selected = b.dataset.go; draw(); }
-  if (b.id === "back") { selected = null; draw(); }
+  if (b.dataset.go) { select(b.dataset.go); }
+  if (b.id === "back") { select(null); }
+  if (b.id === "edit") { editing = true; panel(); document.getElementById("fName")?.focus(); }
+  if (b.id === "done") { editing = false; panel(); }
   if (b.id === "syncNow") pull(false);
   if (b.id === "syncOff") { sync = {}; syncMsg = ""; try { localStorage.removeItem(KEY + "-sync"); } catch {} panel(); }
   if (["del", "clear", "restore"].includes(b.id)) {
@@ -289,23 +335,44 @@ panelEl.addEventListener("click", e => {
   }
 });
 
-// Drag a node (moves its whole branch), drag empty space to pan, click to select
-const map = document.getElementById("map"); let drag = null;
-map.addEventListener("pointerdown", e => { const n = nodes[e.target.closest(".node")?.dataset.id];
-  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, moved: false }; map.setPointerCapture(e.pointerId); });
-map.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+// Drag a node (moves its whole branch), drag empty space to pan, click to select, pinch to zoom
+const map = document.getElementById("map"); let drag = null, pinch = null; const touches = new Map();
+const pinchState = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+map.addEventListener("pointerdown", e => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) { if (drag?.n) { drag.n.dx = drag.ox; drag.n.dy = drag.oy; } drag = null; pinch = pinchState(); try { map.setPointerCapture(e.pointerId); } catch {} return; }
+  if (touches.size > 2) return;
+  const n = nodes[e.target.closest(".node")?.dataset.id];
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, moved: false }; try { map.setPointerCapture(e.pointerId); } catch {} });
+map.addEventListener("pointermove", e => { if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size === 2) { const c = pinchState(); view.x += c.x - pinch.x; view.y += c.y - pinch.y; zoom(c.d / pinch.d, c.x, c.y); pinch = c; return; }
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 5) return;
   drag.moved = true; map.classList.add("drag");
   if (drag.n) { drag.n.dx = drag.ox + dx / view.k; drag.n.dy = drag.oy + dy / view.k; drawMap(); }
   else { view.x = drag.vx + dx; view.y = drag.vy + dy; world.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); } });
-map.addEventListener("pointerup", e => { const d = drag; drag = null; map.classList.remove("drag");
+const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+map.addEventListener("pointercancel", e => { lift(e); drag = null; map.classList.remove("drag"); });
+map.addEventListener("pointerup", e => { lift(e); const d = drag; drag = null; map.classList.remove("drag");
   if (d?.moved && d.n) save();
-  if (d && !d.moved) { const g = document.elementFromPoint(e.clientX, e.clientY)?.closest(".node"); selected = g ? g.dataset.id : null; draw(); } });
-map.addEventListener("keydown", e => { const g = e.target.closest?.(".node"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selected = g.dataset.id; draw(); } });
-function zoom(f, cx = innerWidth / 2, cy = innerHeight / 2) { const k = Math.min(4, Math.max(.15, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; draw(); }
+  if (d && !d.moved) { const g = document.elementFromPoint(e.clientX, e.clientY)?.closest(".node"); select(g ? g.dataset.id : null); } });
+map.addEventListener("keydown", e => { const g = e.target.closest?.(".node"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(g.dataset.id); } });
+function zoom(f, cx = innerWidth / 2, cy = innerHeight / 2) { const k = Math.min(4, Math.max(.15, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; drawMap(); }
 map.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
 zin.onclick = () => zoom(1.25); zout.onclick = () => zoom(.8); zfit.onclick = fit;
 zreset.onclick = () => { for (const n of Object.values(nodes)) { delete n.dx; delete n.dy; } save(); fit(); };
+// Opening a node shows its details (and reopens a hidden panel); a different node leaves edit mode
+function select(id) { if (id !== selected) editing = false; selected = id; if (id) setSheet(true); draw(); }
+const sheet = document.getElementById("sheet"), toggle = document.getElementById("toggle");
+function setSheet(open) {
+  if (open === !sheet.classList.contains("collapsed")) return;
+  sheet.classList.toggle("collapsed", !open); toggle.setAttribute("aria-expanded", open);
+  try { localStorage.setItem(KEY + "-panel", open ? "open" : "hidden"); } catch {}
+  fit();
+}
+toggle.onclick = () => setSheet(sheet.classList.contains("collapsed"));
+try { if (localStorage.getItem(KEY + "-panel") === "hidden") { sheet.classList.add("collapsed"); toggle.setAttribute("aria-expanded", false); } } catch {}
+// keep the zoom buttons just above the phone panel, whatever its height
+new ResizeObserver(() => document.documentElement.style.setProperty("--sheet-h", sheet.offsetHeight + "px")).observe(sheet);
 addEventListener("resize", fit);
 fit();
 if (sync.url) pull(false);

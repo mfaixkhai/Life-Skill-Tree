@@ -20,6 +20,8 @@ test('skill tree app', async () => {
 
   const goal = await p.locator('.node.goal .shape').first().boundingBox();
   await p.mouse.click(goal.x + goal.width / 2, goal.y + goal.height / 2);
+  assert.ok(await p.locator('#panel .subs li').count() > 0, 'details list what the goal needs');
+  await p.click('#edit');
   await p.fill('#childName', 'Music theory'); await p.click('#newChild button');
   assert.equal(await count(), start + 1, 'sub-skill added');
 
@@ -81,4 +83,27 @@ test('sync: new device loads the Sheet tree, edits are saved back', async () => 
   assert.equal(posts.length, 1, 'one save sent after the edit');
   assert.equal(posts[0].key, 'secret');
   assert.ok(Object.values(posts[0].tree).some(n => n.name === 'Learn to swim'));
+});
+
+test('phone: hide panel makes the tree bigger, pinch zooms', async () => {
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const k = () => p.evaluate(() => view.k);
+  await p.click('#toggle');
+  assert.equal(await p.locator('#panel').isVisible(), false, 'panel hidden');
+  assert.ok((await p.locator('#sheet').boundingBox()).height < 80, 'panel shrinks to a small bar');
+
+  const before = await k();
+  await p.evaluate(() => { // two fingers moving apart
+    const fire = (type, id, x, y) => map.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' }));
+    fire('pointerdown', 1, 150, 400); fire('pointerdown', 2, 240, 400);
+    fire('pointermove', 1, 100, 400); fire('pointermove', 2, 290, 400);
+    fire('pointerup', 1, 100, 400); fire('pointerup', 2, 290, 400);
+  });
+  assert.ok(await k() > before * 1.5, 'pinch out zooms in');
+  assert.equal(await p.evaluate(() => selected), null, 'pinch does not select a node');
+
+  await p.click('#toggle');
+  assert.equal(await p.locator('#panel').isVisible(), true, 'panel shown again');
+  await p.close();
 });
