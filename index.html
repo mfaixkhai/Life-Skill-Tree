@@ -131,6 +131,17 @@ section { display: flex; flex-direction: column; gap: 10px; }
 .linkrow .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--dim); flex: none; }
 .dot.learning { border-color: var(--learn); background: #12302f; }
+.tree { display: flex; flex-direction: column; gap: 6px; }
+.tree summary, .tree .leaf { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--sky-2); }
+.tree summary { cursor: pointer; list-style: none; }
+.tree summary::-webkit-details-marker { display: none; }
+.tree summary::before, .tree .leaf::before { content: "▸"; width: 10px; color: var(--muted); flex: none; transition: transform .15s; }
+.tree .leaf::before { content: ""; }
+.tree details[open] > summary::before { transform: rotate(90deg); }
+.tree .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tree .go { padding: 2px 10px; flex: none; }
+.tree-kids { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 0 14px; padding-left: 8px; border-left: 1px solid var(--line); }
+.dot.area { border-color: var(--goal); border-radius: 3px; }
 .dot.mastered { border-color: var(--master); background: var(--master); }
 hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 @media (prefers-reduced-motion: no-preference) { #world { transition: transform .25s ease-out; } #map.drag #world { transition: none; } }
@@ -368,8 +379,23 @@ const list = (arr, meta, empty) => arr.length ? `<ul class="subs">${arr.map(c =>
 const stepMeta = n => (n.status === "learning" ? "In progress" : "Ready to start") + (usedBy(n)[0] ? " · → " + esc(usedBy(n)[0].name) : "");
 const picField = (id, has) => `<label>Picture<input id="${id}" type="file" accept="image/*"></label>${has ? `<button id="${id}Del" type="button">Remove picture</button>` : ""}<p class="hint" id="imgMsg" role="status"></p>`;
 
+// Profile tree: only the top parents show; open each level (area › dream › skill › sub-skill) like a dropdown
+const openRows = new Set();
+const below = x => isArea(x) ? [...subAreas(x), ...items().filter(d => !d.parent && areaOf(d) === x)] : kids(x.id);
+const topRows = () => [...areas().filter(a => !areaOf(a)), ...items().filter(d => !d.parent && !areaOf(d))];
+function treeRows(list) {
+  return list.map(x => {
+    const ch = below(x), [m, t] = progress(x.id), name = `${x.icon ? esc(x.icon) + " " : ""}${esc(x.name)}`;
+    const head = `<span class="dot ${isArea(x) ? "area" : x.status}"></span><span class="name">${name}</span><span class="meta">${t ? `${m}/${t}` : isArea(x) ? "" : cap(x.status)}</span>
+      <button class="go" data-go="${x.id}" aria-label="Open ${esc(x.name)} on the map">›</button>`;
+    return ch.length ? `<details data-row="${x.id}"${openRows.has(x.id) ? " open" : ""}><summary>${head}</summary><div class="tree-kids">${treeRows(ch)}</div></details>`
+      : `<div class="leaf">${head}</div>`;
+  }).join("");
+}
+
 function panel() {
   const el = document.getElementById("panel"), n = nodes[selected];
+  for (const d of el.querySelectorAll("details[data-row]")) d.open ? openRows.add(d.dataset.row) : openRows.delete(d.dataset.row); // keep open rows open after a redraw
   if (selected === "you") {
     const all = items(), m = all.filter(x => x.status === "mastered").length, l = all.filter(x => x.status === "learning").length;
     if (editing) {
@@ -383,9 +409,8 @@ function panel() {
         <div class="titlerow"><h2>${esc(profile.name || "You")}</h2><button id="edit" class="icon-btn" aria-label="Edit profile">${pencil}Edit</button></div></div>
         ${profile.about ? `<p class="desc">${esc(profile.about)}</p>` : `<p class="hint">Tap Edit to add your name, photo and a few words about you.</p>`}
         <div class="pills"><span class="pill mastered">${m} mastered</span><span class="pill learning">${l} learning</span><span class="pill">${all.length} total</span></div></section>
-      <section><div class="eyebrow">Starting skills (${starters().length})</div>${list(starters(), c => c.status === "mastered" ? "Mastered" : stepMeta(c), "Add a dream, then the skills it needs. The first ones connect here.")}</section>
-      <section><div class="eyebrow">Can do now</div>${list(nextSteps().slice(0, 8), stepMeta, "Nothing ready yet.")}</section>
-      <section><div class="eyebrow">Dreams</div>${list(all.filter(x => x.type === "goal"), c => { const [a, b] = progress(c.id); return `${a}/${b}`; }, "No dreams yet.")}</section><hr>
+      <section><div class="eyebrow">Your tree</div><div class="tree">${treeRows(topRows()) || `<p class="hint">Add a dream to start your tree.</p>`}</div></section>
+      <section><div class="eyebrow">Can do now</div>${list(nextSteps().slice(0, 5), stepMeta, "Nothing ready yet.")}</section><hr>
       <div class="row"><button id="back">← Home</button></div>`;
     return;
   }

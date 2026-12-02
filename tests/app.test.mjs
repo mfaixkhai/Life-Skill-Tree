@@ -84,7 +84,7 @@ test('tap a node: focus moves to it; tap You: profile with starting skills', asy
   await p.click('#zfit'); // the focus moved the view out to the edge
   const hub = await p.locator('.hub .hub-bg').boundingBox();
   await p.mouse.click(hub.x + hub.width / 2, hub.y + hub.height / 2);
-  assert.match(await p.locator('#panel').innerText(), /STARTING SKILLS/i);
+  assert.match(await p.locator('#panel').innerText(), /YOUR TREE/i);
   assert.ok(await p.locator('.node.path').count() > 0, 'starting skills glow');
   await p.close();
 });
@@ -242,5 +242,24 @@ test('sub-areas: nest inside an area, sit further out, fold with their parent, m
   await p.evaluate(`(selected = ${f('Guitar')}.id, editing = true, panel())`);
   await p.click('#del'); await p.click('#del');
   assert.equal(await p.evaluate(`areaOf(${f('Play guitar at an open mic')}).name`), 'Music', 'dream moves up to the parent area');
+  await p.close();
+});
+
+test('profile tree: only top parents first, then open level by level', async () => {
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  await p.evaluate(() => select('you'));
+  const visible = () => p.locator('.tree .name').evaluateAll(els => els.filter(e => e.checkVisibility()).map(e => e.textContent.replace(/^\p{Extended_Pictographic}\uFE0F?\s/u, '')));
+  assert.deepEqual(await visible(), ['Music', 'Fitness', 'Languages']);
+  await p.click('.tree summary:has-text("Music")');
+  assert.deepEqual(await visible(), ['Music', 'Play guitar at an open mic', 'Busk in Tokyo', 'Fitness', 'Languages']);
+  await p.click('.tree summary:has-text("Play guitar")');
+  assert.ok((await visible()).includes('Chords'), 'skills under the dream');
+  await p.click('.tree summary:has-text("Chords")');
+  assert.ok((await visible()).includes('Open chords'), 'sub-skills under the skill');
+  await p.evaluate(() => panel()); // redraw keeps what was open
+  assert.ok((await visible()).includes('Open chords'));
+  await p.click('.tree .leaf:has-text("Open chords") .go');
+  assert.equal(await p.evaluate(() => nodes[selected].name), 'Open chords');
   await p.close();
 });
