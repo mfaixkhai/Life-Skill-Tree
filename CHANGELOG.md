@@ -13,6 +13,9 @@ Every change to the app is listed here, newest first. Each entry says what chang
 - "Notes / resources" is now called "Description".
 - The tree fits its real outline, so it shows larger, and no longer starts hidden behind the phone panel.
 - A new goal opens straight in edit mode so you can add what it needs.
+- On phones the panel takes at most a fifth of the screen; swipe its top bar up to show it, down to hide it.
+- iPhone no longer zooms in when you tap a text box.
+- Only started nodes that are ready to master pulse; unstarted nodes no longer glow.
 
 ## 0.3.0 — 2026-12-02
 

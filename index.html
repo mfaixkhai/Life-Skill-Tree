@@ -60,19 +60,20 @@ aside { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; overflow-y: 
   border-left: 1px solid var(--line); padding: calc(env(safe-area-inset-top,0px) + 18px) max(18px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) 18px;
   display: flex; flex-direction: column; gap: 16px; backdrop-filter: blur(6px); }
 @media (max-width: 720px) {
-  aside { top: auto; left: 0; width: auto; max-height: 48%; box-sizing: border-box; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
+  aside { top: auto; left: 0; width: auto; max-height: 20%; box-sizing: border-box; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
     padding-top: 10px; padding-left: max(16px, env(safe-area-inset-left,0px)); padding-right: max(16px, env(safe-area-inset-right,0px)); }
   aside.collapsed { bottom: 0; border-bottom: 0; border-radius: 14px 14px 0 0; }
   .handle::before { content: ""; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
   .handle::after { content: "Hide ⌄"; }
   aside.collapsed .handle::after { content: "Show ⌃"; }
-  .zoom { bottom: calc(var(--sheet-h, 48vh) + 12px); }
+  .zoom { bottom: calc(var(--sheet-h, 20vh) + 12px); }
+  .handle { touch-action: none; min-height: 32px; }
 }
 h2 { font: 20px var(--display); margin: 0; text-wrap: balance; }
 .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .crumbs { font-size: 12px; color: var(--muted); }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-input, select, textarea { font: inherit; color: var(--fg); background: var(--sky-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+input, select, textarea { font: inherit; font-size: 16px; color: var(--fg); background: var(--sky-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 textarea { min-height: 70px; resize: vertical; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--learn); outline-offset: 1px; }
 button { font: inherit; color: var(--fg); background: var(--sky-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
@@ -230,7 +231,7 @@ function drawMap() {
     // goal labels point away from the hub so they never cover it
     const d = Math.hypot(p.x, p.y) || 1, ux = p.x / d, uy = p.y / d;
     const lab = n.type === "goal" ? `x="${ux * 34}" y="${uy * 40 + 5}" style="text-anchor:${ux > .3 ? "start" : ux < -.3 ? "end" : "middle"}"` : `y="30"`;
-    ns += `<g class="node ${n.type} ${n.status}${n.id === selected ? " sel" : ""}${next.has(n.id) ? " next" : ""}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${n.status}" transform="translate(${p.x},${p.y})">
+    ns += `<g class="node ${n.type} ${n.status}${n.id === selected ? " sel" : ""}${next.has(n.id) && n.status === "learning" ? " next" : ""}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${n.status}" transform="translate(${p.x},${p.y})">
       <circle class="ring" r="${n.type === "goal" ? 36 : 22}" fill="none"/>${shape(n)}<text ${lab}>${esc(n.name)}</text></g>`;
   }
   w.innerHTML = edges + `<g class="hub"><circle r="70"/><text y="6">You</text></g>` + ns;
@@ -369,7 +370,11 @@ function setSheet(open) {
   try { localStorage.setItem(KEY + "-panel", open ? "open" : "hidden"); } catch {}
   fit();
 }
-toggle.onclick = () => setSheet(sheet.classList.contains("collapsed"));
+let swipe = null;
+toggle.addEventListener("pointerdown", e => { swipe = { y: e.clientY, moved: false }; try { toggle.setPointerCapture(e.pointerId); } catch {} });
+toggle.addEventListener("pointermove", e => { if (swipe && Math.abs(e.clientY - swipe.y) > 25) { swipe.moved = true; setSheet(e.clientY < swipe.y); } });
+toggle.addEventListener("pointerup", () => { setTimeout(() => swipe = null); });
+toggle.onclick = () => { if (!swipe?.moved) setSheet(sheet.classList.contains("collapsed")); };
 try { if (localStorage.getItem(KEY + "-panel") === "hidden") { sheet.classList.add("collapsed"); toggle.setAttribute("aria-expanded", false); } } catch {}
 // keep the zoom buttons just above the phone panel, whatever its height
 new ResizeObserver(() => document.documentElement.style.setProperty("--sheet-h", sheet.offsetHeight + "px")).observe(sheet);
