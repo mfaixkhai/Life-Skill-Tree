@@ -1,0 +1,236 @@
+<title>Life Skill Tree</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-screen constellation map, side panel (bottom sheet on phones). Single dark theme by choice: a night sky. */
+:root {
+  color-scheme: dark;
+  --sky: #0a0d14; --sky-2: #111624; --line: #2a3142; --dim: #5d6679; --fg: #dfe3ec; --muted: #949db0;
+  --learn: #6fd3c7; --master: #e8b85a; --goal: #b58cf0; --danger: #e07a6a;
+  --display: "Marcellus", Georgia, serif; --body: "Inter", system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); overflow: hidden; }
+#map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(circle at 50% 50%, var(--sky-2), var(--sky) 70%); }
+#map.drag { cursor: grabbing; }
+.edge { stroke: var(--line); stroke-width: 2; fill: none; }
+.edge.learning { stroke: var(--learn); opacity: .7; }
+.edge.mastered { stroke: var(--master); stroke-width: 3; }
+.node { cursor: pointer; }
+.node .shape { fill: var(--sky-2); stroke: var(--dim); stroke-width: 2; }
+.node.learning .shape { stroke: var(--learn); fill: #12302f; }
+.node.mastered .shape { stroke: var(--master); fill: #3a2c10; filter: url(#glow); }
+.node.goal .shape { stroke: var(--goal); stroke-width: 3; }
+.node.goal.mastered .shape { stroke: var(--master); }
+.node.sel .ring { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
+.node text { fill: var(--muted); font: 12px var(--body); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--sky); stroke-width: 4px; }
+.node.goal text { fill: var(--fg); font: 15px var(--display); }
+.node.mastered text { fill: var(--master); }
+.node:focus-visible .shape { stroke: var(--fg); }
+.hub circle { fill: var(--sky-2); stroke: var(--goal); stroke-width: 3; }
+.hub text { fill: var(--fg); font: 18px var(--display); text-anchor: middle; }
+
+header { position: fixed; top: 0; left: 0; padding: calc(env(safe-area-inset-top,0px) + 14px) 16px 0 max(16px, env(safe-area-inset-left,0px)); pointer-events: none; }
+h1 { font: 24px var(--display); margin: 0; letter-spacing: .04em; }
+.legend { display: flex; gap: 12px; color: var(--muted); font-size: 12px; margin-top: 4px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; border: 2px solid var(--dim); vertical-align: -1px; }
+.zoom { position: fixed; left: max(16px, env(safe-area-inset-left,0px)); bottom: calc(env(safe-area-inset-bottom,0px) + 16px); display: flex; gap: 6px; }
+
+aside { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; overflow-y: auto; background: color-mix(in srgb, var(--sky) 92%, transparent);
+  border-left: 1px solid var(--line); padding: calc(env(safe-area-inset-top,0px) + 18px) max(18px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) 18px;
+  display: flex; flex-direction: column; gap: 16px; backdrop-filter: blur(6px); }
+@media (max-width: 720px) {
+  aside { top: auto; left: 0; width: auto; max-height: 48%; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
+    padding-left: max(16px, env(safe-area-inset-left,0px)); padding-right: max(16px, env(safe-area-inset-right,0px)); }
+  .zoom { bottom: calc(48% + 12px); }
+}
+h2 { font: 20px var(--display); margin: 0; text-wrap: balance; }
+.eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.crumbs { font-size: 12px; color: var(--muted); }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+input, select, textarea { font: inherit; color: var(--fg); background: var(--sky-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+textarea { min-height: 70px; resize: vertical; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--learn); outline-offset: 1px; }
+button { font: inherit; color: var(--fg); background: var(--sky-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--dim); }
+button.primary { background: var(--goal); color: var(--sky); border-color: var(--goal); font-weight: 600; }
+button.danger { color: var(--danger); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row > input { flex: 1; min-width: 0; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.seg button[aria-pressed="true"].locked { background: var(--line); }
+.seg button[aria-pressed="true"].learning { background: var(--learn); color: var(--sky); }
+.seg button[aria-pressed="true"].mastered { background: var(--master); color: var(--sky); }
+.goals { display: flex; flex-direction: column; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.goals button { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--master); }
+.meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+section { display: flex; flex-direction: column; gap: 10px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
+@media (prefers-reduced-motion: no-preference) { #world { transition: transform .25s ease-out; } #map.drag #world { transition: none; } }
+</style>
+
+<svg id="map" aria-label="Skill tree map">
+  <defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <g id="world"></g>
+</svg>
+<header>
+  <h1>Life Skill Tree</h1>
+  <div class="legend"><span><i></i>Locked</span><span><i style="border-color:var(--learn)"></i>Learning</span><span><i style="border-color:var(--master)"></i>Mastered</span></div>
+</header>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button></div>
+<aside id="panel"></aside>
+
+<script>
+const TYPES = { goal: "Goal / dream", skill: "Skill", knowledge: "Knowledge" };
+const STATUS = ["locked", "learning", "mastered"];
+const KEY = "life-skill-tree-v1";
+let uid = () => Math.random().toString(36).slice(2, 9);
+
+// Example tree so the map opens populated; "Clear examples" wipes it.
+function sample() {
+  const n = {}; const add = (name, type, parent, status = "locked", notes = "") => { const id = uid(); n[id] = { id, name, type, parent, status, notes }; return id; };
+  const g1 = add("Play guitar at an open mic", "goal", null, "learning", "Example goal");
+  const s1 = add("Chords", "skill", g1, "mastered"); add("Open chords", "knowledge", s1, "mastered"); add("Barre chords", "knowledge", s1, "learning");
+  const s2 = add("Rhythm", "skill", g1, "learning"); add("Strumming patterns", "knowledge", s2, "mastered"); add("Playing with a metronome", "knowledge", s2);
+  add("Stage confidence", "skill", g1);
+  const g2 = add("Run a marathon", "goal", null, "learning");
+  const r1 = add("Base endurance", "skill", g2, "learning"); add("Zone 2 training", "knowledge", r1, "learning"); add("Weekly mileage plan", "knowledge", r1);
+  add("Race-day nutrition", "knowledge", g2); add("Injury prevention", "skill", g2);
+  const g3 = add("Speak Japanese", "goal", null);
+  add("Hiragana & katakana", "knowledge", g3, "mastered"); const j = add("Grammar", "skill", g3); add("Particles", "knowledge", j); add("Listening practice", "skill", g3);
+  return n;
+}
+let nodes; try { nodes = JSON.parse(localStorage.getItem(KEY)) || sample(); } catch { nodes = sample(); }
+let selected = null, view = { x: 0, y: 0, k: 1 };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(nodes)); } catch {} };
+const kids = id => Object.values(nodes).filter(n => n.parent === id);
+const desc = id => kids(id).flatMap(c => [c, ...desc(c.id)]);
+const progress = id => { const d = desc(id); return [d.filter(n => n.status === "mastered").length, d.length]; };
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// Radial layout: each branch gets an angle slice proportional to its leaf count.
+function layout() {
+  const pos = {}; const leaves = id => { const k = kids(id); return k.length ? k.reduce((s, c) => s + leaves(c.id), 0) : 1; };
+  // Each ring grows when it gets crowded: circumference must give every node ~90px (goals 120px).
+  const depth = n => n.parent ? depth(nodes[n.parent]) + 1 : 1, count = [];
+  for (const n of Object.values(nodes)) { const d = depth(n); count[d] = (count[d] || 0) + 1; }
+  const R = [70]; for (let d = 1; d < count.length; d++) R[d] = Math.max(d === 1 ? 135 : R[d - 1] + 150, (count[d] || 0) * (d === 1 ? 120 : 90) / (2 * Math.PI));
+  // dx/dy = how far the user dragged a node; children inherit their parent's drag so branches move together
+  const share = n => leaves(n.id) + (n.parent ? 0 : 2); // +2 so a new, empty goal still gets room
+  const place = (list, a0, a1, d, ox, oy) => {
+    const total = list.reduce((s, n) => s + share(n), 0); let a = a0;
+    for (const n of list) { const span = (a1 - a0) * share(n) / total, mid = a + span / 2, nx = ox + (n.dx || 0), ny = oy + (n.dy || 0);
+      pos[n.id] = { x: Math.cos(mid) * R[d] + nx, y: Math.sin(mid) * R[d] + ny }; place(kids(n.id), a, a + span, d + 1, nx, ny); a += span; }
+  };
+  place(kids(null), -Math.PI / 2, Math.PI * 1.5, 1, 0, 0); return pos;
+}
+
+function shape(n) {
+  if (n.type === "goal") return `<rect class="shape" x="-20" y="-20" width="40" height="40" rx="4" transform="rotate(45)"/>`;
+  if (n.type === "knowledge") return `<rect class="shape" x="-11" y="-11" width="22" height="22" rx="3"/>`;
+  return `<circle class="shape" r="14"/>`;
+}
+
+function draw() { drawMap(); panel(); }
+function drawMap() {
+  const pos = layout(), w = document.getElementById("world");
+  let edges = "", ns = "";
+  for (const n of Object.values(nodes)) {
+    const p = pos[n.id], q = n.parent ? pos[n.parent] : { x: 0, y: 0 };
+    edges += `<line class="edge ${n.status}" x1="${q.x}" y1="${q.y}" x2="${p.x}" y2="${p.y}"/>`;
+    // goal labels point away from the hub so they never cover it
+    const d = Math.hypot(p.x, p.y) || 1, ux = p.x / d, uy = p.y / d;
+    const lab = n.type === "goal" ? `x="${ux * 34}" y="${uy * 40 + 5}" style="text-anchor:${ux > .3 ? "start" : ux < -.3 ? "end" : "middle"}"` : `y="30"`;
+    ns += `<g class="node ${n.type} ${n.status}${n.id === selected ? " sel" : ""}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${n.status}" transform="translate(${p.x},${p.y})">
+      <circle class="ring" r="${n.type === "goal" ? 36 : 22}" fill="none"/>${shape(n)}<text ${lab}>${esc(n.name)}</text></g>`;
+  }
+  w.innerHTML = edges + `<g class="hub"><circle r="70"/><text y="6">You</text></g>` + ns;
+  w.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
+}
+
+function fit() {
+  const r = document.getElementById("map").getBoundingClientRect(), pos = Object.values(layout());
+  const ext = Math.max(300, ...pos.map(p => Math.max(Math.abs(p.x), Math.abs(p.y)) + 90));
+  const side = innerWidth > 720 ? 340 : 0, bottom = innerWidth > 720 ? 0 : r.height * .48;
+  const w = r.width - side, h = r.height - bottom;
+  view = { k: Math.min(w, h) / (2 * ext), x: w / 2, y: h / 2 + 20 }; draw();
+}
+
+function panel() {
+  const el = document.getElementById("panel"), n = nodes[selected];
+  if (!n) {
+    const goals = kids(null);
+    el.innerHTML = `<section><div class="eyebrow">New goal or dream</div>
+      <form id="newGoal" class="row"><input id="goalName" placeholder="e.g. Become a pilot" aria-label="Goal name" required><button class="primary">Add</button></form>
+      <p class="hint">Then click a node to add the skills and knowledge it needs.</p></section><hr>
+      <section><div class="eyebrow">Your goals</div><ul class="goals">${goals.map(g => { const [m, t] = progress(g.id);
+        return `<li><button data-go="${g.id}"><span>${esc(g.name)}</span><span class="bar"><span style="width:${t ? m / t * 100 : 0}%"></span></span><span class="meta">${m} / ${t} mastered</span></button></li>`; }).join("") || `<li class="hint">No goals yet.</li>`}</ul></section>
+      <hr><div class="row"><button id="restore">Restore example tree</button><button id="clear" class="danger">Clear all</button></div>`;
+    return;
+  }
+  const path = []; for (let p = nodes[n.parent]; p; p = nodes[p.parent]) path.unshift(p.name);
+  const [m, t] = progress(n.id);
+  el.innerHTML = `<section><div class="crumbs">You${path.map(p => " › " + esc(p)).join("")}</div>
+      <h2>${esc(n.name)}</h2>${t ? `<div class="bar"><span style="width:${m / t * 100}%"></span></div><span class="meta">${m} / ${t} sub-nodes mastered</span>` : ""}</section>
+    <section><label>Name<input id="fName" value="${esc(n.name)}"></label>
+      <label>Type<select id="fType">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${k === n.type ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      <div class="seg" role="group" aria-label="Status">${STATUS.map(s => `<button class="${s}" data-status="${s}" aria-pressed="${s === n.status}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div>
+      <label>Notes / resources<textarea id="fNotes" placeholder="Books, courses, milestones…">${esc(n.notes || "")}</textarea></label></section><hr>
+    <section><div class="eyebrow">Add what this needs</div>
+      <form id="newChild" class="row"><input id="childName" placeholder="Sub-skill or knowledge" aria-label="Sub-node name" required>
+        <select id="childType" aria-label="Sub-node type"><option value="skill">Skill</option><option value="knowledge">Knowledge</option></select><button class="primary">Add</button></form></section><hr>
+    <div class="row"><button id="back">← All goals</button><button id="del" class="danger">Delete</button></div>`;
+}
+
+const panelEl = document.getElementById("panel");
+panelEl.addEventListener("submit", e => {
+  e.preventDefault();
+  if (e.target.id === "newGoal") { const id = uid(); nodes[id] = { id, name: goalName.value.trim(), type: "goal", parent: null, status: "locked", notes: "" }; selected = id; }
+  if (e.target.id === "newChild") { const id = uid(); nodes[id] = { id, name: childName.value.trim(), type: childType.value, parent: selected, status: "locked", notes: "" }; }
+  save(); fit(); document.getElementById(e.target.id === "newGoal" ? "childName" : "childName")?.focus();
+});
+panelEl.addEventListener("change", e => {
+  const n = nodes[selected]; if (!n || !["fName", "fType", "fNotes"].includes(e.target.id)) return; // other fields must not redraw mid-click
+  if (e.target.id === "fName" && e.target.value.trim()) n.name = e.target.value.trim();
+  if (e.target.id === "fType") n.type = e.target.value;
+  if (e.target.id === "fNotes") { n.notes = e.target.value; save(); return; } // no redraw: keeps typing focus
+  save(); draw();
+});
+panelEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.status) { nodes[selected].status = b.dataset.status; save(); draw(); }
+  if (b.dataset.go) { selected = b.dataset.go; draw(); }
+  if (b.id === "back") { selected = null; draw(); }
+  if (["del", "clear", "restore"].includes(b.id)) {
+    if (b.dataset.armed) { // two-click confirm (confirm() is unavailable in the viewer)
+      if (b.id === "clear") nodes = {}; else if (b.id === "restore") nodes = sample(); else for (const d of [nodes[selected], ...desc(selected)]) delete nodes[d.id];
+      selected = null; save(); fit();
+    } else { b.dataset.armed = 1; b.textContent = { del: `Delete with ${desc(selected).length} sub-nodes?`, clear: "Really clear everything?", restore: "Replace your tree with the examples?" }[b.id]; }
+  }
+});
+
+// Drag a node (moves its whole branch), drag empty space to pan, click to select
+const map = document.getElementById("map"); let drag = null;
+map.addEventListener("pointerdown", e => { const n = nodes[e.target.closest(".node")?.dataset.id];
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, moved: false }; map.setPointerCapture(e.pointerId); });
+map.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true; map.classList.add("drag");
+  if (drag.n) { drag.n.dx = drag.ox + dx / view.k; drag.n.dy = drag.oy + dy / view.k; drawMap(); }
+  else { view.x = drag.vx + dx; view.y = drag.vy + dy; world.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`); } });
+map.addEventListener("pointerup", e => { const d = drag; drag = null; map.classList.remove("drag");
+  if (d?.moved && d.n) save();
+  if (d && !d.moved) { const g = document.elementFromPoint(e.clientX, e.clientY)?.closest(".node"); selected = g ? g.dataset.id : null; draw(); } });
+map.addEventListener("keydown", e => { const g = e.target.closest?.(".node"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selected = g.dataset.id; draw(); } });
+function zoom(f, cx = innerWidth / 2, cy = innerHeight / 2) { const k = Math.min(4, Math.max(.15, view.k * f)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; draw(); }
+map.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+zin.onclick = () => zoom(1.25); zout.onclick = () => zoom(.8); zfit.onclick = fit;
+zreset.onclick = () => { for (const n of Object.values(nodes)) { delete n.dx; delete n.dy; } save(); fit(); };
+addEventListener("resize", fit);
+fit();
+</script>
