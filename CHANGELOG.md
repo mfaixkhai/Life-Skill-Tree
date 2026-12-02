@@ -2,6 +2,16 @@
 
 Every change to the app is listed here, newest first. Each entry says what changed for the user (features, UI) and for the code (functions, data).
 
+## 0.2.0 — 2026-12-02
+
+### Added
+- Sync across devices through your own Google Sheet (`apps-script/Code.gs`). Every save is a new row, so older versions stay in the Sheet.
+- Prerequisite rules: a node can only be started after its parent is started, and only mastered after everything under it is mastered. The panel says why a status is locked.
+- Next steps: nodes you can start or finish now glow on the map and are listed in the panel.
+
+### Fixed
+- On phones, the zoom buttons were hidden under the bottom panel.
+
 ## 0.1.0 — 2026-12-02
 
 First version.

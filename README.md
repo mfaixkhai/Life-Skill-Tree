@@ -3,3 +3,17 @@ upcoming project,where we can plan our skill growth route ,or goal route
 
 - App: https://mfaixkhai.github.io/Life-Skill-Tree/
 - Branch timeline: https://mfaixkhai.github.io/Life-Skill-Tree/branches.html
+
+## Sync across devices (optional, about 5 minutes)
+
+Without this, your tree is saved only in the browser you use.
+
+1. Create a Google Sheet, for example "Life Skill Tree".
+2. **Extensions → Apps Script**. Delete the sample code, paste `apps-script/Code.gs`, and save.
+3. **Project Settings → Script properties → Add**: `TREE_KEY` = a password only you know.
+4. **Deploy → New deployment → Web app**. *Execute as*: **Me**, *Who has access*: **Anyone**. Deploy, approve access, copy the web app URL.
+5. Open the app from the GitHub Pages link. In the panel under **Sync across devices**, paste the URL and your key, then **Connect**. Do the same on each device.
+
+When a device connects, it loads the tree from the Sheet. After that, every change is saved to the Sheet; the newest save wins. Every save is a new row, so you can recover an older version from the Sheet.
+
+Sync does not work inside the Claude artifact preview, because that preview cannot reach Google.
