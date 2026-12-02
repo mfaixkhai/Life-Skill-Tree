@@ -292,3 +292,21 @@ test('home has no Next steps list; areas are never listed as steps', async () =>
   assert.equal(await p.evaluate(() => { for (const a of areas()) a.status = 'locked'; return nextSteps().filter(isArea).length; }), 0);
   await p.close();
 });
+
+test('a dream can grow from two gates; gates never block; Home life areas is a dropdown', async () => {
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  assert.equal(await p.locator('.drop[data-row="areas"]').evaluate(d => d.open), false, 'closed at first');
+  await p.click('.drop[data-row="areas"] > summary');
+  assert.deepEqual(await p.locator('.drop .tree .name').evaluateAll(els => els.filter(e => e.checkVisibility()).map(e => e.textContent.replace(/^\p{Extended_Pictographic}️?\s/u, ''))), ['Music', 'Fitness', 'Languages']);
+  const f = n => `Object.values(nodes).find(x => x.name === ${JSON.stringify(n)})`;
+  await p.evaluate(`(() => { const add = (name, area) => { const id = uid(); nodes[id] = { id, name, type: 'area', parent: null, area, notes: '' }; return id; };
+    add('Kickboxing', ${f('Fitness')}.id); add('Boxing', ${f('Fitness')}.id); const d = uid(); nodes[d] = { id: d, name: 'Join tournament', type: 'goal', parent: null, status: 'locked', area: ${f('Kickboxing')}.id };
+    selected = d; editing = true; fit(); })()`);
+  await p.selectOption('#linkSel', { label: 'Fitness › Boxing' }); await p.click('#newLink button');
+  const r = await p.evaluate(`(() => { const d = ${f('Join tournament')}; select(d.id); const pos = layout();
+    const from = a => [...document.querySelectorAll('#world line.lit')].some(l => Math.abs(+l.getAttribute('x1') - pos[a.id].x) < .01 && Math.abs(+l.getAttribute('x2') - pos[d.id].x) < .01);
+    return { canStart: blocked(d, 'learning') === '', needsNothing: needs(d).length, kick: from(${f('Kickboxing')}), box: from(${f('Boxing')}) }; })()`);
+  assert.deepEqual(r, { canStart: true, needsNothing: 0, kick: true, box: true });
+  await p.close();
+});
