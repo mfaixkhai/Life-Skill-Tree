@@ -263,3 +263,24 @@ test('profile tree: only top parents first, then open level by level', async () 
   assert.equal(await p.evaluate(() => nodes[selected].name), 'Open chords');
   await p.close();
 });
+
+test('put one skill branch of a dream into another area (e.g. Cycling)', async () => {
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const f = n => `Object.values(nodes).find(x => x.name === ${JSON.stringify(n)})`;
+  await p.evaluate(`(() => { const id = uid(); nodes[id] = { id, name: 'Endurance', type: 'area', parent: null, area: ${f('Fitness')}.id, notes: '' }; select(id); })()`);
+  await p.selectOption('#dreamSel', { label: 'Base endurance · Run a marathon (in Fitness)' }); await p.click('#toArea button');
+  const r = await p.evaluate(`(() => {
+    const e = ${f('Endurance')}, pos = layout(), at = id => pos[id];
+    const gateTo = n => [...document.querySelectorAll('#world line')].some(l => Math.abs(+l.getAttribute('x1') - at(e.id).x) < .01 && Math.abs(+l.getAttribute('y1') - at(e.id).y) < .01 && Math.abs(+l.getAttribute('x2') - at(n.id).x) < .01);
+    return {
+      branch: areaOf(${f('Base endurance')}).name, child: areaOf(${f('Zone 2 training')}).name, dreamStays: areaOf(${f('Run a marathon')}).name,
+      sibling: areaOf(${f('Race-day nutrition')}).name, gate: gateTo(${f('Zone 2 training')}), stillNeeded: needs(${f('Run a marathon')}).some(x => x.name === 'Base endurance'),
+    }; })()`);
+  assert.deepEqual(r, { branch: 'Endurance', child: 'Endurance', dreamStays: 'Fitness', sibling: 'Fitness', gate: true, stillNeeded: true });
+  // and back out from the skill's own Edit: "Same as" its dream
+  await p.evaluate(`(selected = ${f('Base endurance')}.id, editing = true, panel())`);
+  await p.selectOption('#fArea', '');
+  assert.equal(await p.evaluate(`areaOf(${f('Zone 2 training')}).name`), 'Fitness');
+  await p.close();
+});

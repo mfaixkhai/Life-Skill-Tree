@@ -228,7 +228,15 @@ const isArea = n => n?.type === "area";
 const areas = () => Object.values(nodes).filter(isArea);
 const rootOf = n => { while (n.parent && nodes[n.parent]) n = nodes[n.parent]; return n; };
 // An area can sit inside another area (a sub-area); `area` on an area points to its parent area
-const areaOf = n => { const a = nodes[(isArea(n) ? n : rootOf(n)).area]; return isArea(a) && a !== n ? a : null; };
+// A node's area is the nearest one set on it or on anything it leads to (so a whole branch moves together)
+const areaOf = n => {
+  if (isArea(n)) { const a = nodes[n.area]; return isArea(a) && a !== n ? a : null; }
+  for (let x = n, i = 0; x && i < 1000; x = nodes[x.parent], i++) if (isArea(nodes[x.area])) return nodes[x.area];
+  return null;
+};
+// The branches that start in this area: dreams, or skills whose area differs from what they lead to
+const branchTop = x => !x.parent || areaOf(nodes[x.parent]) !== areaOf(x);
+const inside = (a, evenIfFolded) => a.closed && !evenIfFolded ? [] : [...subAreas(a), ...items().filter(x => areaOf(x) === a && branchTop(x))];
 const chain = a => { const out = []; for (let x = a; x && !out.includes(x); x = areaOf(x)) out.push(x); return out; }; // the area and every area around it
 const subAreas = a => areas().filter(x => areaOf(x) === a);
 const members = a => Object.values(nodes).filter(n => !isArea(n) && areaOf(n) && chain(areaOf(n)).includes(a));
@@ -266,18 +274,17 @@ function layout() {
   // areas sit on ring 1; skills inside an area start one ring further out
   const level = n => { if (isArea(n)) return chain(n).length; if (lv[n.id]) return lv[n.id]; if (busy.has(n.id)) return 1; busy.add(n.id);
     const pre = needs(n).filter(q => !hidden(q)); return lv[n.id] = pre.length ? 1 + Math.max(...pre.map(level)) : areaOf(n) ? chain(areaOf(n)).length + 1 : 1; };
-  const leaves = id => { const k = kids(id); return k.length ? k.reduce((s, c) => s + leaves(c.id), 0) : 1; };
+  const leaves = id => { const k = kids(id).filter(c => !branchTop(c)); return k.length ? k.reduce((s, c) => s + leaves(c.id), 0) : 1; };
   const count = []; for (const n of all) { const l = level(n); count[l] = (count[l] || 0) + 1; }
   // Each ring grows when it gets crowded: every node gets ~100px of circumference
   const R = [70]; for (let l = 1; l < count.length; l++) R[l] = Math.max(l === 1 ? 140 : R[l - 1] + 100, (count[l] || 0) * 100 / (2 * Math.PI));
   // dx/dy = how far the user dragged a node; the things it needs move with it
-  const inside = a => a.closed ? [] : [...subAreas(a), ...items().filter(d => !d.parent && areaOf(d) === a)]; // what grows out of an area
-  const share = n => isArea(n) ? (inside(n).reduce((s, d) => s + share(d), 0) || 2) : leaves(n.id) + (n.parent ? 0 : 2);
+  const share = n => isArea(n) ? (inside(n).reduce((s, d) => s + share(d), 0) || 2) : leaves(n.id) + (branchTop(n) ? 2 : 0);
   const place = (list, a0, a1, ox, oy) => {
     const total = list.reduce((s, n) => s + share(n), 0); let a = a0;
     for (const n of list) { const span = (a1 - a0) * share(n) / total, mid = a + span / 2, nx = ox + (n.dx || 0), ny = oy + (n.dy || 0), r = R[level(n)];
       pos[n.id] = { x: Math.cos(mid) * r + nx, y: Math.sin(mid) * r + ny };
-      place(isArea(n) ? inside(n) : kids(n.id), a, a + span, nx, ny); a += span; }
+      place(isArea(n) ? inside(n) : kids(n.id).filter(c => !branchTop(c)), a, a + span, nx, ny); a += span; } // a child in another area grows from that area instead
   };
   place(kids(null).filter(n => !areaOf(n)), -Math.PI / 2, Math.PI * 1.5, 0, 0); return pos;
 }
@@ -381,7 +388,7 @@ const picField = (id, has) => `<label>Picture<input id="${id}" type="file" accep
 
 // Profile tree: only the top parents show; open each level (area › dream › skill › sub-skill) like a dropdown
 const openRows = new Set();
-const below = x => isArea(x) ? [...subAreas(x), ...items().filter(d => !d.parent && areaOf(d) === x)] : kids(x.id);
+const below = x => isArea(x) ? inside(x, true) : kids(x.id);
 const topRows = () => [...areas().filter(a => !areaOf(a)), ...items().filter(d => !d.parent && !areaOf(d))];
 function treeRows(list) {
   return list.map(x => {
@@ -415,7 +422,7 @@ function panel() {
     return;
   }
   if (isArea(n)) {
-    const ms = members(n), [m, t] = progress(n.id), dreams = ms.filter(x => !x.parent && areaOf(x) === n);
+    const ms = members(n), [m, t] = progress(n.id), dreams = ms.filter(x => x.area === n.id);
     if (editing) {
       el.innerHTML = `<section><div class="crumbs">Life area</div><div class="titlerow"><h2>Edit</h2><button id="done" class="primary">Done</button></div></section>
         <section><label>Name<input id="fName" value="${esc(n.name)}"></label>
@@ -433,9 +440,10 @@ function panel() {
       <section><div class="eyebrow">Sub-areas (${subAreas(n).length})</div>
         ${subAreas(n).map(a => `<div class="row linkrow"><button class="name" data-go="${a.id}">${a.icon ? esc(a.icon) + " " : ""}${esc(a.name)} <span class="meta">${members(a).length} nodes</span></button></div>`).join("")}
         <form id="newSub" class="row"><input id="subName" placeholder="New sub-area, e.g. Lean / Quality" aria-label="New sub-area" required><button>Add sub-area</button></form></section>
-      <section><div class="eyebrow">Dreams (${dreams.length})</div>
-        ${dreams.map(d => { const [a, b] = progress(d.id); return `<div class="row linkrow"><button class="name" data-go="${d.id}">${d.icon ? esc(d.icon) + " " : ""}${esc(d.name)} <span class="meta">${a}/${b}</span></button><button data-unarea="${d.id}" aria-label="Take ${esc(d.name)} out of this area">Remove</button></div>`; }).join("") || `<p class="hint">No dreams here yet.</p>`}
-        ${(other => other.length ? `<form id="toArea" class="row"><select id="dreamSel" aria-label="Dream to add to this area">${other.map(d => `<option value="${d.id}">${esc(d.name)}${areaOf(d) ? ` (in ${esc(areaPath(areaOf(d)))})` : ""}</option>`).join("")}</select><button class="primary">Add dream</button></form>` : "")(items().filter(d => !d.parent && areaOf(d) !== n))}</section>
+      <section><div class="eyebrow">In this area (${dreams.length})</div>
+        ${dreams.map(d => { const [a, b] = progress(d.id); return `<div class="row linkrow"><button class="name" data-go="${d.id}">${d.icon ? esc(d.icon) + " " : ""}${esc(d.name)} <span class="meta">${a}/${b}</span></button><button data-unarea="${d.id}" aria-label="Take ${esc(d.name)} out of this area">Remove</button></div>`; }).join("") || `<p class="hint">Nothing here yet. Add a dream or a skill; everything under it comes along.</p>`}
+        ${(other => other.length ? `<form id="toArea" class="row"><select id="dreamSel" aria-label="Dream or skill to add to this area">${[["Dreams", other.filter(d => !d.parent)], ["Skills", other.filter(d => d.parent)]].filter(([, g]) => g.length).map(([lab, g]) => `<optgroup label="${lab}">${g.map(d =>
+          `<option value="${d.id}">${esc(d.name)}${d.parent ? ` · ${esc(rootOf(d).name)}` : ""}${areaOf(d) ? ` (in ${esc(areaPath(areaOf(d)))})` : ""}</option>`).join("")}</optgroup>`).join("")}</select><button class="primary">Add</button></form>` : "")(items().filter(d => areaOf(d) !== n))}</section>
       <section><div class="eyebrow">Starting skills</div>${list(ms.filter(x => !needs(x).length), c => c.status === "mastered" ? "Mastered" : stepMeta(c), "None yet.")}</section><hr>
       <div class="row"><button id="back">← Home</button></div>`;
     return;
@@ -483,7 +491,8 @@ function panel() {
       <label>Description<textarea id="fNotes" placeholder="What this means, books, courses, milestones…">${esc(n.notes || "")}</textarea></label>
       <label>Icon<input id="fIcon" value="${esc(n.icon || "")}" maxlength="8" placeholder="An emoji, e.g. 🏊"></label>
       ${picField("fImg", n.img)}
-      ${!n.parent ? `<label>Life area<select id="fArea"><option value="">None (connects to You)</option>${areas().map(a => `<option value="${a.id}"${n.area === a.id ? " selected" : ""}>${esc(areaPath(a))}</option>`).join("")}</select></label>` : ""}</section><hr>
+      <label>Life area<select id="fArea"><option value="">${n.parent ? `Same as "${esc(nodes[n.parent].name)}"${areaOf(nodes[n.parent]) ? ` (${esc(areaPath(areaOf(nodes[n.parent])))})` : ""}` : "None (connects to You)"}</option>${areas().map(a => `<option value="${a.id}"${n.area === a.id ? " selected" : ""}>${esc(areaPath(a))}</option>`).join("")}</select></label>
+      <p class="hint">Everything under this comes along to the area.</p></section><hr>
     <section><div class="eyebrow">Add what this needs</div>
       <form id="newChild" class="row"><input id="childName" placeholder="Sub-skill or knowledge" aria-label="Sub-node name" required>
         <select id="childType" aria-label="Sub-node type"><option value="skill">Skill</option><option value="knowledge">Knowledge</option></select><button class="primary">Add</button></form></section>
@@ -568,7 +577,7 @@ map.addEventListener("pointerdown", e => { touches.set(e.pointerId, { x: e.clien
   if (touches.size > 2) return;
   const n = nodes[e.target.closest(".node")?.dataset.id];
   // "One node" mode: pull the node's children back by the same amount, so only the node itself moves
-  const stay = n && moveOne ? (isArea(n) ? members(n).filter(m => !m.parent) : kids(n.id)).map(c => ({ c, ox: c.dx || 0, oy: c.dy || 0 })) : [];
+  const stay = n && moveOne ? (isArea(n) ? inside(n) : kids(n.id).filter(c => !branchTop(c))).map(c => ({ c, ox: c.dx || 0, oy: c.dy || 0 })) : [];
   drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, n, ox: n?.dx || 0, oy: n?.dy || 0, stay, moved: false }; try { map.setPointerCapture(e.pointerId); } catch {} });
 map.addEventListener("pointermove", e => { if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && touches.size === 2) { const c = pinchState(); view.x += c.x - pinch.x; view.y += c.y - pinch.y; zoom(c.d / pinch.d, c.x, c.y); pinch = c; return; }
