@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0a0d14"/>
+  <circle cx="256" cy="256" r="230" fill="#111624"/>
+  <g stroke-width="14" stroke-linecap="round" fill="none">
+    <path d="M256 256 L256 120 L170 70" stroke="#e8b85a"/>
+    <path d="M256 120 L342 70" stroke="#e8b85a"/>
+    <path d="M256 256 L390 330 L420 420" stroke="#6fd3c7"/>
+    <path d="M256 256 L122 330" stroke="#5d6679"/>
+    <path d="M390 330 L460 290" stroke="#5d6679"/>
+  </g>
+  <circle cx="256" cy="256" r="60" fill="#111624" stroke="#b58cf0" stroke-width="16"/>
+  <rect x="226" y="90" width="60" height="60" rx="8" transform="rotate(45 256 120)" fill="#3a2c10" stroke="#e8b85a" stroke-width="12"/>
+  <circle cx="170" cy="70" r="20" fill="#e8b85a"/>
+  <circle cx="342" cy="70" r="20" fill="#e8b85a"/>
+  <circle cx="390" cy="330" r="26" fill="#12302f" stroke="#6fd3c7" stroke-width="12"/>
+  <circle cx="420" cy="420" r="16" fill="#6fd3c7"/>
+  <circle cx="122" cy="330" r="22" fill="#111624" stroke="#5d6679" stroke-width="10"/>
+  <circle cx="460" cy="290" r="14" fill="#111624" stroke="#5d6679" stroke-width="8"/>
+</svg>
