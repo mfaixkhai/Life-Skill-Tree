@@ -2,6 +2,20 @@
 
 Every change to the app is listed here, newest first. Each entry says what changed for the user (features, UI) and for the code (functions, data).
 
+## 0.7.0 — 2026-12-04
+
+### Added
+- Tool column on the right: ⚙️ Settings, then small add buttons that change with what you tapped (area → dream/skill/knowledge; dream → area/skill/knowledge; skill or knowledge → skill/knowledge; nothing → all four). Each opens a small box to type the name.
+- Settings: Dark / Light theme, sync key, how-to, Restore example tree, Clear all.
+- Light theme.
+
+### Changed
+- The panel only opens when you tap a node, You, or Settings; otherwise the map fills the screen. "← Home" is now "✕ Close".
+- Slimmer side panel on landscape phones; the tree fits below the whole header.
+
+### Removed
+- The Home panel (add-goal box, Life areas list, Your dreams list). Use the add buttons, and the profile tree under You.
+
 ## 0.6.0 — 2026-12-02
 
 ### Added

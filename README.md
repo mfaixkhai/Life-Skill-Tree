@@ -38,6 +38,9 @@ The web app URL stays the same, so the app keeps working. Your key (`TREE_KEY`) 
 
 ## Using the map
 
+- **Add**: tap a node (or nothing), then use the + buttons on the right: area, dream, skill, knowledge. Type the name and press Add.
+- **Settings** (⚙️, top right): theme, sync key, reset.
+
 - **Areas**: the main map shows You and your life areas. Tap an area to go inside; **← Back** to come out. **🌳 Whole tree** shows everything.
 - **Connect**: hold a node for half a second, then drag it
   - onto another node: that node now needs it;
