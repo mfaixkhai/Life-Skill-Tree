@@ -16,7 +16,15 @@
   color-scheme: dark;
   --sky: #0a0d14; --sky-2: #111624; --line: #2a3142; --dim: #5d6679; --fg: #dfe3ec; --muted: #949db0;
   --path: #ffffff; --learn: #6fd3c7; --master: #e8b85a; --goal: #b58cf0; --danger: #e07a6a;
+  --learn-bg: #12302f; --master-bg: #3a2c10;
   --display: "Marcellus", Georgia, serif; --body: "Inter", system-ui, sans-serif;
+}
+/* Light theme, chosen in Settings (or by the viewer's theme inside Claude) */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --sky: #f4f5f9; --sky-2: #ffffff; --line: #d6d9e3; --dim: #9ba2b3; --fg: #1c2230; --muted: #5b6478;
+  --path: #1c2230; --learn: #0f8a80; --master: #b7791f; --goal: #7a4fd6; --danger: #c2463a;
+  --learn-bg: #dff4f1; --master-bg: #fbecd2;
 }
 html, body { height: 100%; }
 body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); overflow: hidden; }
@@ -28,8 +36,8 @@ body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); ove
 .edge.mastered { stroke: var(--master); stroke-width: 3; }
 .node { cursor: pointer; }
 .node .shape { fill: var(--sky-2); stroke: var(--dim); stroke-width: 2; }
-.node.learning .shape { stroke: var(--learn); fill: #12302f; }
-.node.mastered .shape { stroke: var(--master); fill: #3a2c10; filter: url(#glow); }
+.node.learning .shape { stroke: var(--learn); fill: var(--learn-bg); }
+.node.mastered .shape { stroke: var(--master); fill: var(--master-bg); filter: url(#glow); }
 .node.goal .shape { stroke: var(--goal); stroke-width: 3; }
 .node.goal.mastered .shape { stroke: var(--master); }
 .node.sel .ring { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
@@ -59,6 +67,19 @@ body { background: var(--sky); color: var(--fg); font: 14px/1.5 var(--body); ove
 .edge.area { stroke: var(--goal); opacity: .5; stroke-width: 2.5; }
 .edge.area.lit { stroke: var(--path); opacity: 1; } /* lit wins over the area colour */
 .crumb[hidden] { display: none; }
+aside[hidden], .adder[hidden] { display: none; }
+@media (max-height: 500px) and (min-width: 721px) { aside#sheet { width: 280px; } } /* landscape phone: a slimmer side panel */
+/* Tool column: settings, then what you can add to the node you tapped */
+.tools { position: fixed; top: calc(env(safe-area-inset-top,0px) + 12px); right: max(12px, env(safe-area-inset-right,0px)); display: flex; flex-direction: column; gap: 8px; z-index: 3; }
+.adds { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tool { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 10px; position: relative; color: var(--fg); background: color-mix(in srgb, var(--sky-2) 88%, transparent); }
+.tool svg { width: 22px; height: 22px; }
+.tool .plus { position: absolute; right: 3px; bottom: 1px; font: 700 12px/1 var(--body); color: var(--learn); }
+.adder { position: fixed; z-index: 4; width: min(320px, calc(100vw - 90px)); background: var(--sky-2); border: 1px solid var(--learn); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+.adder label { color: var(--fg); font-size: 13px; }
+.seg2 { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg2 button { border: 0; border-radius: 0; }
+.seg2 button[aria-pressed="true"] { background: var(--goal); color: var(--sky); }
 .crumb { display: flex; align-items: center; gap: 10px; margin-top: 10px; pointer-events: auto; flex-wrap: wrap; }
 .crumb span { color: var(--fg); font: 15px var(--display); }
 .toast[hidden] { display: none; }
@@ -145,7 +166,7 @@ section { display: flex; flex-direction: column; gap: 10px; }
 .linkrow { align-items: center; }
 .linkrow .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--dim); flex: none; }
-.dot.learning { border-color: var(--learn); background: #12302f; }
+.dot.learning { border-color: var(--learn); background: var(--learn-bg); }
 .tree { display: flex; flex-direction: column; gap: 6px; }
 .tree summary, .tree .leaf { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--sky-2); }
 .tree summary { cursor: pointer; list-style: none; }
@@ -178,6 +199,11 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 </header>
 <div id="toast" class="toast" role="status" hidden></div>
 <div class="zoom"><button id="zfit">Fit</button><button id="zreset" title="Put every node back where the tree places it">Reset layout</button><button id="zmove" aria-pressed="false" title="Choose what dragging a node moves">Move: Branch</button><button id="zview" aria-pressed="false" title="Areas, or every skill on one map">🌳 Whole tree</button></div>
+<nav id="tools" class="tools" aria-label="Add and settings">
+  <button id="gear" class="tool" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <div id="adds" class="adds"></div>
+</nav>
+<form id="adder" class="adder" hidden><label id="adderLabel" for="adderName"></label><div class="row"><input id="adderName" required autocomplete="off"><button class="primary">Add</button><button type="button" id="adderX" aria-label="Cancel">✕</button></div></form>
 <aside id="sheet"><button id="toggle" class="handle" aria-expanded="true" aria-controls="panel">Panel</button><div id="panel"></div></aside>
 
 <script>
@@ -398,7 +424,8 @@ function drawMap() {
 // The part of the screen the tree can use: below the title, above the zoom buttons, beside or above the panel
 function area() {
   const r = document.getElementById("map").getBoundingClientRect(), sh = sheet.getBoundingClientRect(), wide = innerWidth > 720;
-  const side = wide && !sheet.classList.contains("collapsed") ? sh.width : 0, top = 64, bottom = (wide ? 0 : sh.height) + document.querySelector(".zoom").offsetHeight + 28; // keep clear of the zoom buttons, however many rows
+  const open = !sheet.hidden && !sheet.classList.contains("collapsed"), tw = document.getElementById("tools").offsetWidth + 16; // keep clear of the tool column
+  const side = (wide && open ? sh.width : 0) + tw, top = document.querySelector("header").offsetHeight + 12, bottom = (wide || sheet.hidden ? 0 : sh.height) + document.querySelector(".zoom").offsetHeight + 28; // keep clear of the zoom buttons, however many rows
   return { top, w: r.width - side, h: r.height - top - bottom };
 }
 // Zoom and centre so these nodes (and "You", if asked) fill the free area, with room for labels
@@ -443,18 +470,10 @@ function treeRows(list) {
   }).join("");
 }
 
-// Home list of life areas: top areas first, open one to see its sub-areas (gates)
-function areaRows(list) {
-  return list.map(a => {
-    const subs = subAreas(a), d = items().filter(x => !x.parent && areaOf(x) === a).length;
-    const head = `<span class="dot area"></span><span class="name">${a.icon ? esc(a.icon) + " " : ""}${esc(a.name)}</span><span class="meta">${d} dream${d === 1 ? "" : "s"}${a.closed ? " · hidden" : ""}</span>
-      <button class="go" data-go="${a.id}" aria-label="Open ${esc(a.name)}">›</button>`;
-    return subs.length ? `<details data-row="${a.id}"${openRows.has(a.id) ? " open" : ""}><summary>${head}</summary><div class="tree-kids">${areaRows(subs)}</div></details>` : `<div class="leaf">${head}</div>`;
-  }).join("");
-}
-
 function panel() {
   const el = document.getElementById("panel"), n = nodes[selected];
+  sheet.hidden = !selected; // the panel only opens for a tapped node, You, or Settings
+  tools(); placeTools();
   for (const d of el.querySelectorAll("details[data-row]")) d.open ? openRows.add(d.dataset.row) : openRows.delete(d.dataset.row); // keep open rows open after a redraw
   if (selected === "you") {
     const all = items(), m = all.filter(x => x.status === "mastered").length, l = all.filter(x => x.status === "learning").length;
@@ -471,7 +490,7 @@ function panel() {
         <div class="pills"><span class="pill mastered">${m} mastered</span><span class="pill learning">${l} learning</span><span class="pill">${all.length} total</span></div></section>
       <section><div class="eyebrow">Your tree</div><div class="tree">${treeRows(topRows()) || `<p class="hint">Add a dream to start your tree.</p>`}</div></section>
       <section><div class="eyebrow">Can do now</div>${list(nextSteps().slice(0, 5), stepMeta, "Nothing ready yet.")}</section><hr>
-      <div class="row"><button id="back">← Home</button></div>`;
+      <div class="row"><button id="back">✕ Close</button></div>`;
     return;
   }
   if (isArea(n)) {
@@ -481,7 +500,7 @@ function panel() {
         <section><label>Name<input id="fName" value="${esc(n.name)}"></label>
         <label>Icon<input id="fIcon" value="${esc(n.icon || "")}" maxlength="8" placeholder="An emoji, e.g. 💪"></label>
         <label>Description<textarea id="fNotes" placeholder="What this part of your life is about">${esc(n.notes || "")}</textarea></label></section><hr>
-        <div class="row"><button id="back">← Home</button><button id="del" class="danger">Delete area</button></div>
+        <div class="row"><button id="back">✕ Close</button><button id="del" class="danger">Delete area</button></div>
         <p class="hint">Deleting an area keeps its dreams and sub-areas; they move up one level.</p>`;
       return;
     }
@@ -497,25 +516,20 @@ function panel() {
         ${dreams.map(d => { const [a, b] = progress(d.id); return `<div class="row linkrow"><button class="name" data-go="${d.id}">${d.icon ? esc(d.icon) + " " : ""}${esc(d.name)} <span class="meta">${a}/${b}</span></button><button data-unarea="${d.id}" aria-label="Take ${esc(d.name)} out of this area">Remove</button></div>`; }).join("") || `<p class="hint">Nothing here yet. Add a dream or a skill; everything under it comes along.</p>`}
         <p class="hint">To put a skill or dream here, hold it on the map for a moment and drag it onto this gate.</p></section>
       <section><div class="eyebrow">Starting skills</div>${list(ms.filter(x => !needs(x).length), c => c.status === "mastered" ? "Mastered" : stepMeta(c), "None yet.")}</section><hr>
-      <div class="row"><button id="back">← Home</button></div>`;
+      <div class="row"><button id="back">✕ Close</button></div>`;
     return;
   }
   if (!n) {
-    const goals = items().filter(x => x.type === "goal");
-    el.innerHTML = `<section><div class="eyebrow">New goal or dream</div>
-      <form id="newGoal" class="row"><input id="goalName" placeholder="e.g. Become a pilot" aria-label="Goal name" required><button class="primary">Add</button></form>
-      <p class="hint">It goes on the outer edge. Then add the skills it needs; the first ones connect to You.</p>
-      <p class="hint">Tap an area to go inside it. Hold any node and drag it onto another node (that one will need it) or onto a gate (it moves into that area).</p></section><hr>
-      <section><details class="drop" data-row="areas"${openRows.has("areas") ? " open" : ""}><summary class="eyebrow">Life areas (${areas().length})</summary>
-        <div class="tree">${areaRows(areas().filter(a => !areaOf(a)))}</div>
-        <form id="newArea" class="row"><input id="areaName" placeholder="New area, e.g. Fitness" aria-label="New life area" required><button>Add area</button></form></details></section><hr>
-      <section><div class="eyebrow">Your dreams</div><ul class="goals">${goals.map(g => { const [m, t] = progress(g.id);
-        return `<li><button data-go="${g.id}"><span>${esc(g.name)}</span><span class="bar"><span style="width:${t ? m / t * 100 : 0}%"></span></span><span class="meta">${m} / ${t} mastered</span></button></li>`; }).join("") || `<li class="hint">No dreams yet.</li>`}</ul></section>
-      <hr><section><div class="eyebrow">Sync across devices</div>${sync.url
+    if (selected !== "settings") { el.innerHTML = ""; return; }
+    el.innerHTML = `<section><div class="titlerow"><h2>Settings</h2><button id="back" aria-label="Close settings">✕</button></div></section>
+      <section><div class="eyebrow">Theme</div><div class="seg2" role="group" aria-label="Theme">${["dark", "light"].map(t => `<button data-theme-set="${t}" aria-pressed="${theme === t}">${cap(t)}</button>`).join("")}</div></section>
+      <section><div class="eyebrow">Sync across devices</div>${sync.url
         ? `<p class="hint" id="syncMsg" role="status">${esc(syncMsg)}</p><div class="row"><button id="syncNow">Sync now</button><button id="syncOff">Disconnect</button></div>`
         : `<form id="syncForm" class="row">${FIXED_URL ? "" : `<input id="syncUrl" type="url" placeholder="Apps Script web app URL" aria-label="Apps Script web app URL" required>`}
            <input id="syncKey" type="password" placeholder="Sync key" aria-label="Sync key" required><button class="primary">Connect</button></form>
            <p class="hint">${FIXED_URL ? "Enter your sync key once on each device." : "Set up a Google Sheet once (see README)."} Works on the GitHub Pages link, not inside the Claude preview.</p>`}</section>
+      <section><div class="eyebrow">How to use</div>
+        <p class="hint">Tap a node, then use the buttons on the right to add what it needs. Tap an area to go inside it. Hold a node and drag it onto another node (that one will need it) or onto a gate (it moves into that area).</p></section>
       <hr><div class="row"><button id="restore">Restore example tree</button><button id="clear" class="danger">Clear all</button></div>`;
     return;
   }
@@ -532,7 +546,7 @@ function panel() {
       <section><div class="eyebrow">Description</div>${n.notes ? `<p class="desc">${esc(n.notes)}</p>` : `<p class="hint">No description yet. Tap Edit to add one.</p>`}</section>
       <section><div class="eyebrow">Needs (${pre.length})</div>${list(pre, c => { const [cm, ct] = progress(c.id); return (c.parent === n.id ? "" : "Linked · ") + (ct ? `${cm}/${ct}` : TYPES[c.type]); },
         "Nothing. This connects straight to You. Tap Edit to add what it needs.")}</section><hr>
-      <div class="row"><button id="back">← Home</button>${leads.map(u => `<button data-go="${u.id}">→ ${esc(u.name)}</button>`).join("")}</div>`;
+      <div class="row"><button id="back">✕ Close</button>${leads.map(u => `<button data-go="${u.id}">→ ${esc(u.name)}</button>`).join("")}</div>`;
     return;
   }
   const opts = linkable(n);
@@ -553,7 +567,7 @@ function panel() {
     <section><div class="eyebrow">Also needs or grows from</div>
       ${(n.links || []).filter(id => nodes[id]).map(id => `<div class="row linkrow"><span class="name">${isArea(nodes[id]) ? "⛩ " + esc(areaPath(nodes[id])) : esc(nodes[id].name)}</span><button data-unlink="${id}" aria-label="Remove link to ${esc(nodes[id].name)}">Remove</button></div>`).join("")}
       <p class="hint">To connect: hold a node on the map and drag it onto this one. This one will then need it. Tap ✂ on a line to cut it.</p></section><hr>
-    <div class="row"><button id="back">← Home</button><button id="del" class="danger">Delete</button></div>`;
+    <div class="row"><button id="back">✕ Close</button><button id="del" class="danger">Delete</button></div>`;
 }
 
 // Shrink a photo to a small square so the tree stays small enough to sync
@@ -567,7 +581,6 @@ function shrink(file, size) {
 const panelEl = document.getElementById("panel");
 panelEl.addEventListener("submit", e => {
   e.preventDefault();
-  if (e.target.id === "newGoal") { const id = uid(); nodes[id] = { id, name: goalName.value.trim(), type: "goal", parent: null, status: "locked", notes: "" }; selected = id; editing = true; }
   if (e.target.id === "syncForm") {
     sync = { url: FIXED_URL || syncUrl.value.trim(), key: syncKey.value.trim() };
     try { localStorage.setItem(KEY + "-sync", JSON.stringify(sync)); } catch {}
@@ -576,7 +589,6 @@ panelEl.addEventListener("submit", e => {
   if (e.target.id === "newChild") { const id = uid(); nodes[id] = { id, name: childName.value.trim(), type: childType.value, parent: selected, status: "locked", notes: "" }; }
   if (e.target.id === "toArea") { nodes[dreamSel.value].area = selected; }
   if (e.target.id === "newSub") { const id = uid(); nodes[id] = { id, name: subName.value.trim(), type: "area", parent: null, area: selected, notes: "" }; }
-  if (e.target.id === "newArea") { const id = uid(); nodes[id] = { id, name: areaName.value.trim(), type: "area", parent: null, notes: "" }; }
   if (e.target.id === "newLink") { const n = nodes[selected]; n.links = [...(n.links || []), linkSel.value]; }
   save(); fit(); document.getElementById(e.target.id === "newLink" ? "linkSel" : "childName")?.focus();
 });
@@ -607,7 +619,8 @@ panelEl.addEventListener("click", e => {
   if (b.id === "areaToggle") { nodes[selected].closed = !nodes[selected].closed; save(); fit(); }
   if (b.id === "fImgDel") { delete nodes[selected].img; save(); draw(); }
   if (b.id === "pImgDel") { delete profile.img; save(); draw(); }
-  if (b.id === "back") { select(null); }
+  if (b.id === "back") { select(null, true); }
+  if (b.dataset.themeSet) { setTheme(b.dataset.themeSet); panel(); }
   if (b.id === "edit") { editing = true; panel(); document.getElementById(selected === "you" ? "pName" : "fName")?.focus(); }
   if (b.id === "done") { editing = false; panel(); }
   if (b.id === "syncNow") pull(false);
@@ -673,7 +686,7 @@ function select(id, stay) {
   const moved = !whole && want !== scope; if (!whole) scope = want; selected = id;
   if (id) setSheet(true, false);
   crumb(); panel();
-  if (moved || (isArea(n) && !whole)) fit(); else if (id && !stay) focus(id); else drawMap();
+  if (id === "settings") drawMap(); else if (moved || (isArea(n) && !whole)) fit(); else if (id && !stay) focus(id); else drawMap();
 }
 // Back: up one area, or out to the main map
 function goUp() { const up = areaOf(nodes[scope]); if (up) return select(up.id); scope = null; selected = null; editing = false; crumb(); fit(); }
@@ -746,7 +759,68 @@ if (phone()) sizeSheet(savedH());
 toggle.onclick = () => { if (ignoreTap) { ignoreTap = false; return; } setSheet(sheet.classList.contains("collapsed")); };
 try { if (localStorage.getItem(KEY + "-panel") === "hidden") { sheet.classList.add("collapsed"); toggle.setAttribute("aria-expanded", false); } } catch {}
 // keep the zoom buttons just above the phone panel, whatever its height
-new ResizeObserver(() => document.documentElement.style.setProperty("--sheet-h", sheet.offsetHeight + "px")).observe(sheet);
+new ResizeObserver(() => { document.documentElement.style.setProperty("--sheet-h", sheet.offsetHeight + "px"); placeTools(); }).observe(sheet);
+
+// Theme: dark (default) or light, remembered
+let theme = "dark"; try { theme = localStorage.getItem(KEY + "-theme") || "dark"; } catch {}
+function setTheme(t) { theme = t; document.documentElement.dataset.theme = t; try { localStorage.setItem(KEY + "-theme", t); } catch {} }
+if (theme === "light") document.documentElement.dataset.theme = "light";
+
+// Tool column: icons for what you can add, depending on what you tapped
+const at12 = list => list.split(" ").map(q => q.split(",").map(v => (+v + 12).toFixed(1)).join(",")).join(" ");
+const ICON = {
+  area: `<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="5" opacity=".5"/>`,
+  goal: `<polygon points="${at12(pts(10, 10, -Math.PI / 2, 4.2))}" stroke-linejoin="round"/>`,
+  skill: `<polygon points="${at12(pts(6, 9))}" stroke-linejoin="round"/>`,
+  knowledge: `<path d="M12 7C10 5.5 7 5.5 4 6.5V18c3-1 6-1 8 .5c2-1.5 5-1.5 8-.5V6.5C17 5.5 14 5.5 12 7Z" stroke-linejoin="round"/><path d="M12 7v11.5"/>`,
+};
+const WORD = { area: "life area", goal: "dream", skill: "skill", knowledge: "knowledge" };
+function canAdd() {
+  const n = nodes[selected];
+  if (!n) return ["area", "goal", "skill", "knowledge"];
+  if (isArea(n)) return ["goal", "skill", "knowledge"];
+  if (n.type === "goal") return ["area", "skill", "knowledge"];
+  return ["skill", "knowledge"];
+}
+function tools() {
+  document.getElementById("adds").innerHTML = canAdd().map(k => `<button class="tool" data-add="${k}" aria-label="Add ${WORD[k]}" title="Add ${WORD[k]}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${ICON[k]}</svg><span class="plus">+</span></button>`).join("");
+}
+// Keep the column beside the side panel on wide screens
+function placeTools() {
+  const t = document.getElementById("tools"), wide = innerWidth > 720, open = !sheet.hidden && !sheet.classList.contains("collapsed");
+  t.style.right = wide && open ? sheet.offsetWidth + 12 + "px" : "";
+}
+let adding = null;
+document.getElementById("tools").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "gear") return selected === "settings" ? select(null, true) : select("settings");
+  if (!b.dataset.add) return;
+  adding = b.dataset.add;
+  const n = nodes[selected], f = document.getElementById("adder"), r = b.getBoundingClientRect();
+  document.getElementById("adderLabel").textContent = `New ${WORD[adding]}` + (n && !isArea(n) && adding !== "area" ? ` that "${n.name}" needs` : n && isArea(n) ? ` in ${n.name}` : n && adding === "area" ? ` for "${n.name}"` : nodes[scope] && !whole ? ` in ${nodes[scope].name}` : "");
+  f.hidden = false; f.style.top = Math.max(8, Math.min(r.top, innerHeight - f.offsetHeight - 12)) + "px"; f.style.right = innerWidth - r.left + 8 + "px";
+  const i = document.getElementById("adderName"); i.value = ""; i.focus();
+});
+const closeAdder = () => { document.getElementById("adder").hidden = true; adding = null; };
+document.getElementById("adderX").onclick = closeAdder;
+document.getElementById("adder").addEventListener("keydown", e => { if (e.key === "Escape") closeAdder(); });
+document.getElementById("adder").addEventListener("submit", e => {
+  e.preventDefault(); const name = document.getElementById("adderName").value.trim(); if (!name || !adding) return;
+  addNode(adding, name); closeAdder();
+});
+// Where a new node goes depends on what's tapped: under a skill or dream (it needs it), inside an area, or loose
+function addNode(kind, name) {
+  const n = nodes[selected], id = uid(), here = nodes[scope] && !whole ? { area: scope } : {};
+  if (kind === "area") {
+    const parentArea = n && !isArea(n) ? areaOf(n) : nodes[scope] && !whole ? nodes[scope] : null;
+    nodes[id] = { id, name, type: "area", parent: null, notes: "", ...(parentArea ? { area: parentArea.id } : {}) };
+    if (n?.type === "goal") n.area = id; // a dream moves into its new gate
+  } else if (!n) nodes[id] = { id, name, type: kind, parent: null, status: "locked", notes: "", ...here };
+  else if (isArea(n)) nodes[id] = { id, name, type: kind, parent: null, status: "locked", notes: "", area: n.id };
+  else nodes[id] = { id, name, type: kind, parent: n.id, status: "locked", notes: "" };
+  save(); draw(); toast(`Added ${WORD[kind]} "${name}".`);
+}
 addEventListener("resize", fit);
 fit();
 if (sync.url) pull(false);
