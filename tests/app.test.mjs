@@ -120,11 +120,12 @@ test('sync: new device loads the Sheet tree, edits are saved back', async () => 
     route.fulfill({ headers, body: JSON.stringify(ok ? { ok: true, savedAt: 1, tree: remote } : { ok: false, error: 'Wrong sync key' }) });
   });
   await p.goto(PAGE); await p.waitForSelector('.node');
+  await p.click('#gear'); // sync lives in Settings
   assert.equal(await p.locator('#syncUrl').count(), 0, 'only the key is asked for'); await p.fill('#syncKey', 'secret'); await p.click('#syncForm button');
   await p.waitForFunction(() => Object.values(nodes).some(n => n.name === 'From my phone'));
   assert.equal(await p.locator('.node').count(), 1, 'Sheet tree replaced the example tree');
 
-  await p.fill('#goalName', 'Learn to swim'); await p.click('#newGoal button');
+  await p.evaluate(() => select(null, true)); await p.click('[data-add="goal"]'); await p.fill('#adderName', 'Learn to swim'); await p.click('#adder .primary');
   await p.waitForTimeout(2000);
   assert.equal(posts.length, 1, 'one save sent after the edit');
   assert.equal(posts[0].key, 'secret');
@@ -135,6 +136,7 @@ test('phone: hide panel makes the tree bigger, pinch zooms', async () => {
   const p = await page({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true });
   await p.goto(PAGE); await p.waitForSelector('.node');
   const k = () => p.evaluate(() => view.k);
+  await p.evaluate(() => select('you')); // the panel opens when something is tapped
   await p.click('#toggle');
   assert.equal(await p.locator('#panel').isVisible(), false, 'panel hidden');
   assert.ok((await p.locator('#sheet').boundingBox()).height < 80, 'panel shrinks to a small bar');
@@ -147,7 +149,7 @@ test('phone: hide panel makes the tree bigger, pinch zooms', async () => {
     fire('pointerup', 1, 100, 400); fire('pointerup', 2, 290, 400);
   });
   assert.ok(await k() > before * 1.5, 'pinch out zooms in');
-  assert.equal(await p.evaluate(() => selected), null, 'pinch does not select a node');
+  assert.equal(await p.evaluate(() => selected), 'you', 'pinch does not change what is selected');
 
   await p.click('#toggle');
   assert.equal(await p.locator('#panel').isVisible(), true, 'panel shown again');
@@ -157,7 +159,9 @@ test('phone: hide panel makes the tree bigger, pinch zooms', async () => {
 test('phone: no zoom on typing, small panel, swipe to hide/show, no pulse on unstarted nodes', async () => {
   const p = await page({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   await p.goto(PAGE); await p.waitForSelector('.node');
-  const size = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#goalName')).fontSize));
+  await p.click('[data-add="goal"]');
+  const size = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#adderName')).fontSize));
+  await p.click('#adderX'); await p.evaluate(() => select('you')); // the panel opens when something is tapped
   assert.ok(size >= 16, 'iPhone only zooms into fields under 16px');
   const sheetH = async () => (await p.locator('#sheet').boundingBox()).height;
   assert.ok(await sheetH() <= 844 * 0.25 + 1, 'panel is at most a quarter of the screen (panel 1 : tree 4... by default)');
@@ -175,7 +179,7 @@ test('phone: no zoom on typing, small panel, swipe to hide/show, no pulse on uns
   await p.mouse.move(x, t3.y + 10); await p.mouse.down(); await p.mouse.move(x, t3.y - 250, { steps: 6 }); await p.mouse.up();
   const big = await sheetH();
   assert.ok(big > 844 * 0.25 + 100, 'drag up makes the panel taller than the default');
-  await p.reload(); await p.waitForSelector('.node');
+  await p.reload(); await p.waitForSelector('.node'); await p.evaluate(() => select('you'));
   { const again = await sheetH(), saved = await p.evaluate(() => localStorage.getItem('life-skill-tree-v1-panel-h')); assert.ok(Math.abs(again - big) < 2, `chosen height is remembered: dragged ${big}, saved ${saved}, after reload ${again}`); }
   await p.close();
 });
@@ -286,12 +290,9 @@ test('home has no Next steps list; areas are never listed as steps', async () =>
   await p.close();
 });
 
-test('a dream can grow from two gates; gates never block; Home life areas is a dropdown', async () => {
+test('a dream can grow from two gates; gates never block', async () => {
   const p = await page({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   await p.goto(PAGE); await p.waitForSelector('.node');
-  assert.equal(await p.locator('.drop[data-row="areas"]').evaluate(d => d.open), false, 'closed at first');
-  await p.click('.drop[data-row="areas"] > summary');
-  assert.deepEqual(await p.locator('.drop .tree .name').evaluateAll(els => els.filter(e => e.checkVisibility()).map(e => e.textContent.replace(/^\p{Extended_Pictographic}️?\s/u, ''))), ['Music', 'Fitness', 'Languages']);
   const f = n => `Object.values(nodes).find(x => x.name === ${JSON.stringify(n)})`;
   await p.evaluate(`(() => { const add = (name, area) => { const id = uid(); nodes[id] = { id, name, type: 'area', parent: null, area, notes: '' }; return id; };
     add('Kickboxing', ${f('Fitness')}.id); add('Boxing', ${f('Fitness')}.id); const d = uid(); nodes[d] = { id: d, name: 'Join tournament', type: 'goal', parent: null, status: 'locked', area: ${f('Kickboxing')}.id }; draw(); })()`);
@@ -351,5 +352,32 @@ test('hold and drag to connect; gate choice; cut with ✂; cross-gate links beco
   // loops are refused
   await p.evaluate(`connect(${f('Run a marathon')}, ${f('Base endurance')}.id)`);
   assert.match(await p.locator('#toast').textContent(), /loop/);
+  await p.close();
+});
+
+test('tool column: add buttons change with what is tapped; type a name to add; settings and light theme', async () => {
+  const p = await page({ viewport: { width: 844, height: 390 }, reducedMotion: 'reduce' }); // phone, landscape
+  await p.goto(PAGE); await p.waitForSelector('.node');
+  const f = n => `Object.values(nodes).find(x => x.name === ${JSON.stringify(n)})`;
+  const adds = () => p.locator('#adds button').evaluateAll(bs => bs.map(b => b.dataset.add));
+  assert.equal(await p.locator('#sheet').isHidden(), true, 'no panel until something is tapped');
+  assert.deepEqual(await adds(), ['area', 'goal', 'skill', 'knowledge']);
+  await p.evaluate(`select(${f('Fitness')}.id)`); assert.deepEqual(await adds(), ['goal', 'skill', 'knowledge']);
+  await p.evaluate(`select(${f('Run a marathon')}.id)`); assert.deepEqual(await adds(), ['area', 'skill', 'knowledge']);
+  await p.evaluate(`select(${f('Base endurance')}.id)`); assert.deepEqual(await adds(), ['skill', 'knowledge']);
+  await p.click('[data-add="knowledge"]'); await p.fill('#adderName', 'Heart-rate zones'); await p.keyboard.press('Enter');
+  assert.equal(await p.evaluate(`${f('Heart-rate zones')}.parent === ${f('Base endurance')}.id && ${f('Heart-rate zones')}.type`), 'knowledge');
+  await p.evaluate(`select(${f('Fitness')}.id)`);
+  await p.click('[data-add="goal"]'); await p.fill('#adderName', 'Triathlon'); await p.click('#adder .primary');
+  assert.equal(await p.evaluate(`areaOf(${f('Triathlon')}).name`), 'Fitness');
+  await p.evaluate(`select(${f('Triathlon')}.id)`);
+  await p.click('[data-add="area"]'); await p.fill('#adderName', 'Multisport'); await p.click('#adder .primary');
+  assert.equal(await p.evaluate(`areaPath(areaOf(${f('Triathlon')}))`), 'Fitness › Multisport', 'a dream moves into its new gate');
+  const box = await p.locator('#tools').boundingBox(); assert.ok(box.x + box.width <= 844 && box.height < 390, 'tool column fits a landscape phone');
+  await p.click('#gear'); assert.match(await p.locator('#panel').innerText(), /SETTINGS/i);
+  await p.click('[data-theme-set="light"]');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'light');
+  assert.equal(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(244, 245, 249)');
+  await p.click('#back'); assert.equal(await p.locator('#sheet').isHidden(), true);
   await p.close();
 });
